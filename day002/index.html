@@ -1,0 +1,398 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ポモドーロタイマー</title>
+  <style>
+    /* 使用する色は2色のみに限定 */
+    :root {
+      --color-light: #f8f8f6;
+      --color-dark: #1f2421;
+      --bg: var(--color-light);
+      --fg: var(--color-dark);
+    }
+
+    /* 休憩モード時は、目に優しい淡いグリーンの背景に切り替える */
+    body.is-break {
+      --bg: #e4efe3;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: "Hiragino Kaku Gothic ProN", "Yu Gothic", Meiryo, sans-serif;
+      background-color: var(--bg);
+      color: var(--fg);
+      min-height: 100vh;
+      min-height: 100dvh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px 16px;
+      transition: background-color 0.8s ease, color 0.3s ease;
+    }
+
+    /* メインカード */
+    .container {
+      width: 100%;
+      max-width: 400px;
+      padding: 36px 24px;
+      border: 2px solid var(--fg);
+      border-radius: 16px;
+      text-align: center;
+    }
+
+    h1 {
+      font-size: 1.2rem;
+      letter-spacing: 0.15em;
+      margin-bottom: 20px;
+    }
+
+    /* 現在の状態（集中 / 休憩）を示すバッジ */
+    .mode-badge {
+      display: inline-block;
+      padding: 6px 20px;
+      font-size: 0.95rem;
+      font-weight: bold;
+      letter-spacing: 0.12em;
+      color: var(--bg);
+      background-color: var(--fg);
+      border-radius: 999px;
+      margin-bottom: 24px;
+    }
+
+    /* 残り時間の大きな表示 */
+    .timer-display {
+      font-size: clamp(3.5rem, 16vw, 5rem);
+      font-weight: bold;
+      line-height: 1.1;
+      letter-spacing: 0.05em;
+      font-variant-numeric: tabular-nums;
+      margin-bottom: 24px;
+    }
+
+    /* 進行状況バー */
+    .progress-track {
+      width: 100%;
+      height: 8px;
+      border: 1px solid var(--fg);
+      border-radius: 999px;
+      overflow: hidden;
+      margin-bottom: 28px;
+    }
+
+    .progress-bar {
+      width: 100%;
+      height: 100%;
+      background-color: var(--fg);
+      transition: width 0.2s linear;
+    }
+
+    /* 操作ボタン群 */
+    .controls {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      margin-bottom: 28px;
+    }
+
+    .btn {
+      padding: 12px 8px;
+      font-size: 0.95rem;
+      font-weight: bold;
+      color: var(--fg);
+      background-color: var(--bg);
+      border: 2px solid var(--fg);
+      border-radius: 8px;
+      cursor: pointer;
+      transition: background-color 0.2s, color 0.2s, transform 0.1s;
+    }
+
+    /* 主要アクション（開始）は塗りつぶしで強調 */
+    .btn-primary {
+      color: var(--bg);
+      background-color: var(--fg);
+    }
+
+    .btn:hover:not(:disabled) {
+      color: var(--bg);
+      background-color: var(--fg);
+    }
+
+    .btn-primary:hover:not(:disabled) {
+      color: var(--fg);
+      background-color: var(--bg);
+    }
+
+    .btn:active:not(:disabled) {
+      transform: scale(0.97);
+    }
+
+    /* 無効状態は破線枠で2色のまま区別 */
+    .btn:disabled {
+      border-style: dashed;
+      color: var(--fg);
+      background-color: var(--bg);
+      cursor: not-allowed;
+    }
+
+    /* 完了セット数表示 */
+    .stats {
+      padding-top: 20px;
+      border-top: 1px solid var(--fg);
+      display: flex;
+      align-items: baseline;
+      justify-content: center;
+      gap: 8px;
+    }
+
+    .stats-label {
+      font-size: 0.9rem;
+    }
+
+    .stats-count {
+      font-size: 1.6rem;
+      font-weight: bold;
+      font-variant-numeric: tabular-nums;
+    }
+  </style>
+</head>
+<body>
+  <main class="container">
+    <h1>ポモドーロタイマー</h1>
+
+    <div id="mode-badge" class="mode-badge" aria-live="polite">集中タイム</div>
+
+    <div id="timer-display" class="timer-display" aria-live="off">25:00</div>
+
+    <div class="progress-track" aria-hidden="true">
+      <div id="progress-bar" class="progress-bar"></div>
+    </div>
+
+    <div class="controls">
+      <button id="start-btn" class="btn btn-primary" type="button">開始</button>
+      <button id="pause-btn" class="btn" type="button" disabled>一時停止</button>
+      <button id="reset-btn" class="btn" type="button">リセット</button>
+    </div>
+
+    <div class="stats">
+      <span class="stats-label">完了セット数</span>
+      <span id="completed-count" class="stats-count">0</span>
+    </div>
+  </main>
+
+  <script>
+    // 集中時間（25分）と休憩時間（5分）の秒数設定
+    const FOCUS_SECONDS = 25 * 60;
+    const BREAK_SECONDS = 5 * 60;
+
+    // タイマーの状態管理
+    let isFocusMode = true;
+    let isRunning = false;
+    let remainingMs = FOCUS_SECONDS * 1000;
+    let endTime = null;
+    let completedSets = 0;
+    let audioCtx = null;
+    let rafId = null;
+    let countdownSources = [];
+    let countdownScheduled = false;
+
+    // DOM要素の取得
+    const modeBadgeEl = document.getElementById("mode-badge");
+    const timerDisplayEl = document.getElementById("timer-display");
+    const progressBarEl = document.getElementById("progress-bar");
+    const completedCountEl = document.getElementById("completed-count");
+    const startBtn = document.getElementById("start-btn");
+    const pauseBtn = document.getElementById("pause-btn");
+    const resetBtn = document.getElementById("reset-btn");
+
+    // Web Audio APIで短いビープ音を鳴らす（周波数と長さを指定）
+    function playBeep(frequency, duration) {
+      try {
+        if (!audioCtx) {
+          const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+          audioCtx = new AudioContextClass();
+        }
+        if (audioCtx.state === "suspended") {
+          audioCtx.resume();
+        }
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = "sine";
+        osc.frequency.setValueAtTime(frequency, audioCtx.currentTime);
+        gain.gain.setValueAtTime(0.15, audioCtx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start();
+        osc.stop(audioCtx.currentTime + duration);
+      } catch (e) {
+        // 音声再生に対応していない環境では無視する
+      }
+    }
+
+    // 切り替え時の通知音（少し長めの音を2回）
+    function playNotificationBeep() {
+      playBeep(isFocusMode ? 880 : 660, 0.4);
+      setTimeout(() => playBeep(isFocusMode ? 880 : 660, 0.4), 250);
+    }
+
+    // 終了5秒前のカウントダウン音を、Web Audioの時計で正確な時刻に予約する
+    // （タイマー処理が多少遅れても、音のタイミングがずれないようにするため）
+    function scheduleCountdownBeeps() {
+      cancelCountdownBeeps();
+      if (!audioCtx) return;
+      const now = Date.now();
+      for (let s = 5; s >= 1; s--) {
+        const beepTime = endTime - s * 1000;
+        const offset = (beepTime - now) / 1000;
+        if (offset < 0) continue;
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = "sine";
+        osc.frequency.setValueAtTime(1000, audioCtx.currentTime);
+        const startAt = audioCtx.currentTime + offset;
+        gain.gain.setValueAtTime(0.15, startAt);
+        gain.gain.exponentialRampToValueAtTime(0.001, startAt + 0.12);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(startAt);
+        osc.stop(startAt + 0.12);
+        countdownSources.push(osc);
+      }
+    }
+
+    // 予約したカウントダウン音を取り消す（一時停止・リセット時）
+    function cancelCountdownBeeps() {
+      countdownSources.forEach((src) => {
+        try { src.stop(); } catch (e) {}
+      });
+      countdownSources = [];
+    }
+
+    // ミリ秒を「MM:SS」形式に整形
+    function formatTime(ms) {
+      const totalSeconds = Math.ceil(Math.max(0, ms) / 1000);
+      const minutes = String(Math.floor(totalSeconds / 60)).padStart(2, "0");
+      const seconds = String(totalSeconds % 60).padStart(2, "0");
+      return `${minutes}:${seconds}`;
+    }
+
+    // 画面表示とタイトルを更新
+    function updateDisplay() {
+      const totalMs = (isFocusMode ? FOCUS_SECONDS : BREAK_SECONDS) * 1000;
+      const formatted = formatTime(remainingMs);
+      const modeText = isFocusMode ? "集中タイム" : "休憩タイム";
+
+      timerDisplayEl.textContent = formatted;
+      modeBadgeEl.textContent = modeText;
+      completedCountEl.textContent = completedSets;
+      document.title = `${formatted} - ${modeText}`;
+
+      // 休憩モード時は背景を変えるクラスを付与
+      document.body.classList.toggle("is-break", !isFocusMode);
+
+      // プログレスバーの残り割合を更新
+      const ratio = Math.max(0, Math.min(100, (remainingMs / totalMs) * 100));
+      progressBarEl.style.width = `${ratio}%`;
+
+      // ボタンの有効・無効を切り替え
+      startBtn.disabled = isRunning;
+      pauseBtn.disabled = !isRunning;
+    }
+
+    // 集中と休憩を自動で切り替える処理
+    function switchMode() {
+      cancelCountdownBeeps();
+      countdownScheduled = false;
+      if (isFocusMode) {
+        // 集中1セット完了時にカウントを増やす
+        completedSets += 1;
+        isFocusMode = false;
+        remainingMs = BREAK_SECONDS * 1000;
+      } else {
+        isFocusMode = true;
+        remainingMs = FOCUS_SECONDS * 1000;
+      }
+
+      playNotificationBeep();
+      endTime = Date.now() + remainingMs;
+      updateDisplay();
+    }
+
+    // 画面の再描画に合わせて残り時間を計算する（表示のタイミングが均等になる）
+    function frame() {
+      remainingMs = endTime - Date.now();
+      if (remainingMs <= 0) {
+        switchMode();
+      } else {
+        // 終了が近づいたら、カウントダウン音をまとめて予約する
+        if (remainingMs <= 6000 && !countdownScheduled) {
+          countdownScheduled = true;
+          scheduleCountdownBeeps();
+        }
+        updateDisplay();
+      }
+      if (isRunning) {
+        rafId = requestAnimationFrame(frame);
+      }
+    }
+
+    // タイマー開始
+    function startTimer() {
+      if (isRunning) return;
+
+      // ユーザー操作タイミングで音声コンテキストを準備
+      try {
+        if (!audioCtx) {
+          const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+          audioCtx = new AudioContextClass();
+        }
+        if (audioCtx.state === "suspended") {
+          audioCtx.resume();
+        }
+      } catch (e) {}
+
+      isRunning = true;
+      endTime = Date.now() + remainingMs;
+      rafId = requestAnimationFrame(frame);
+      updateDisplay();
+    }
+
+    // タイマー一時停止
+    function pauseTimer() {
+      if (!isRunning) return;
+      isRunning = false;
+      cancelAnimationFrame(rafId);
+      cancelCountdownBeeps();
+      countdownScheduled = false;
+      remainingMs = Math.max(0, endTime - Date.now());
+      updateDisplay();
+    }
+
+    // タイマーリセット（集中25分に戻し、完了セット数は維持）
+    function resetTimer() {
+      isRunning = false;
+      cancelAnimationFrame(rafId);
+      cancelCountdownBeeps();
+      countdownScheduled = false;
+      isFocusMode = true;
+      remainingMs = FOCUS_SECONDS * 1000;
+      updateDisplay();
+    }
+
+    // イベントリスナー登録
+    startBtn.addEventListener("click", startTimer);
+    pauseBtn.addEventListener("click", pauseTimer);
+    resetBtn.addEventListener("click", resetTimer);
+
+    // 初期表示を描画
+    updateDisplay();
+  </script>
+</body>
+</html>
