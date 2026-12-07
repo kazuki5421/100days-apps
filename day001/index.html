@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>おみくじアプリ</title>
+  <style>
+    /* 使用する色は2色のみに限定 */
+    :root {
+      --color-bg: #faf9f6;
+      --color-main: #c53d43;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: "Hiragino Kaku Gothic ProN", "Yu Gothic", Meiryo, sans-serif;
+      background-color: var(--color-bg);
+      color: var(--color-main);
+      min-height: 100vh;
+      min-height: 100dvh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 24px 16px;
+    }
+
+    /* メインのおみくじカード */
+    .container {
+      width: 100%;
+      max-width: 360px;
+      padding: 36px 24px;
+      border: 2px solid var(--color-main);
+      border-radius: 12px;
+      text-align: center;
+      background-color: var(--color-bg);
+    }
+
+    h1 {
+      font-size: 1.5rem;
+      letter-spacing: 0.2em;
+      padding-bottom: 16px;
+      margin-bottom: 24px;
+      border-bottom: 1px solid var(--color-main);
+    }
+
+    /* 結果表示エリア */
+    .result-box {
+      min-height: 140px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      margin-bottom: 24px;
+    }
+
+    .fortune {
+      font-size: 3.2rem;
+      font-weight: bold;
+      letter-spacing: 0.15em;
+      line-height: 1.2;
+      margin-bottom: 14px;
+    }
+
+    .comment {
+      font-size: 0.95rem;
+      line-height: 1.6;
+      min-height: 3.2em;
+      white-space: pre-line;
+    }
+
+    /* ラッキーアイテムと運勢の内訳（引いた後に表示） */
+    .details {
+      display: none;
+      width: 100%;
+      margin-top: 20px;
+      padding-top: 16px;
+      border-top: 1px solid var(--color-main);
+      font-size: 0.95rem;
+    }
+
+    .details.is-show {
+      display: block;
+    }
+
+    .lucky {
+      margin-bottom: 12px;
+    }
+
+    .scores {
+      list-style: none;
+      line-height: 1.9;
+      letter-spacing: 0.05em;
+    }
+
+    /* 結果表示時のフェードアニメーション */
+    .fade-in {
+      animation: fadeIn 0.35s ease;
+    }
+
+    @keyframes fadeIn {
+      from {
+        opacity: 0;
+        transform: translateY(6px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    /* おみくじを引くボタン */
+    .draw-btn {
+      width: 100%;
+      padding: 14px 20px;
+      font-size: 1.05rem;
+      font-weight: bold;
+      letter-spacing: 0.1em;
+      color: var(--color-bg);
+      background-color: var(--color-main);
+      border: 2px solid var(--color-main);
+      border-radius: 8px;
+      cursor: pointer;
+      transition: background-color 0.2s, color 0.2s, transform 0.1s;
+    }
+
+    .draw-btn:hover {
+      background-color: var(--color-bg);
+      color: var(--color-main);
+    }
+
+    .draw-btn:active {
+      transform: scale(0.98);
+    }
+
+    /* Xシェアボタン（引いた後に表示、色は反転させない控えめな枠線タイプ） */
+    .share-btn {
+      display: none;
+      margin-top: 12px;
+      padding: 10px 20px;
+      font-size: 0.9rem;
+      letter-spacing: 0.1em;
+      color: var(--color-main);
+      background-color: var(--color-bg);
+      border: 1px solid var(--color-main);
+      border-radius: 8px;
+      text-decoration: none;
+    }
+
+    .share-btn.is-show {
+      display: inline-block;
+    }
+  </style>
+</head>
+<body>
+  <main class="container">
+    <h1>おみくじ</h1>
+
+    <div id="result-box" class="result-box" aria-live="polite">
+      <p id="fortune" class="fortune">？</p>
+      <p id="comment" class="comment">ボタンを押して今日の運勢を占いましょう。</p>
+
+      <div id="details" class="details">
+        <p class="lucky">ラッキーアイテム：<span id="lucky-item"></span></p>
+        <ul class="scores">
+          <li>金運　<span id="score-money"></span></li>
+          <li>仕事運　<span id="score-work"></span></li>
+          <li>健康運　<span id="score-health"></span></li>
+        </ul>
+      </div>
+    </div>
+
+    <button id="draw-btn" class="draw-btn" type="button">おみくじを引く</button>
+    <a id="share-btn" class="share-btn" href="#" target="_blank" rel="noopener">結果をXでシェアする</a>
+  </main>
+
+  <script>
+    // おみくじの結果と一言コメントの一覧（min/maxは運勢の内訳の★の範囲）
+    const fortunes = [
+      { result: "大吉", comment: "最高の一日になりそうです。\n迷っているなら今すぐ行動を！", min: 4, max: 5 },
+      { result: "中吉", comment: "良い流れが来ています。\n丁寧な積み重ねが実を結びます。", min: 3, max: 5 },
+      { result: "小吉", comment: "小さな幸運が見つかる日。\n身の回りに目を向けてみて。", min: 3, max: 4 },
+      { result: "吉",   comment: "穏やかに過ごせる一日。\nいつも通りのペースを大切に。", min: 2, max: 4 },
+      { result: "末吉", comment: "焦らず一歩ずつ。\n今は準備に時間をかけると吉です。", min: 2, max: 3 },
+      { result: "凶",   comment: "無理は禁物。\n今日はゆっくり休んで英気を養いましょう。", min: 1, max: 2 }
+    ];
+
+    // ラッキーアイテムの一覧（運勢とは別にランダムで選ぶ）
+    const luckyItems = [
+      "白いハンカチ", "温かいお茶", "青いペン", "小さな観葉植物",
+      "折りたたみ傘", "木のキーホルダー", "文庫本", "ミントタブレット",
+      "丸い石", "新しい靴下", "レモン味のキャンディ", "手帳"
+    ];
+
+    // DOM要素の取得
+    const resultBox = document.getElementById("result-box");
+    const fortuneEl = document.getElementById("fortune");
+    const commentEl = document.getElementById("comment");
+    const detailsEl = document.getElementById("details");
+    const luckyItemEl = document.getElementById("lucky-item");
+    const scoreMoneyEl = document.getElementById("score-money");
+    const scoreWorkEl = document.getElementById("score-work");
+    const scoreHealthEl = document.getElementById("score-health");
+    const drawBtn = document.getElementById("draw-btn");
+    const shareBtn = document.getElementById("share-btn");
+
+    // min〜maxの範囲でランダムな整数を返す
+    function randomRating(min, max) {
+      return Math.floor(Math.random() * (max - min + 1)) + min;
+    }
+
+    // 数値を★の文字列に変換する（例: 3 → ★★★☆☆）
+    function makeStars(num) {
+      return "★".repeat(num) + "☆".repeat(5 - num);
+    }
+
+    // おみくじを引く処理
+    function drawOmikuji() {
+      const randomIndex = Math.floor(Math.random() * fortunes.length);
+      const selected = fortunes[randomIndex];
+
+      // 結果とコメントを反映
+      fortuneEl.textContent = selected.result;
+      commentEl.textContent = selected.comment;
+
+      // ラッキーアイテムを別に抽選して反映
+      const luckyItem = luckyItems[Math.floor(Math.random() * luckyItems.length)];
+      luckyItemEl.textContent = luckyItem;
+
+      // 運勢の内訳を、結果に応じた範囲で抽選して反映
+      scoreMoneyEl.textContent = makeStars(randomRating(selected.min, selected.max));
+      scoreWorkEl.textContent = makeStars(randomRating(selected.min, selected.max));
+      scoreHealthEl.textContent = makeStars(randomRating(selected.min, selected.max));
+
+      // 詳細エリアとシェアボタンを表示
+      detailsEl.classList.add("is-show");
+      shareBtn.classList.add("is-show");
+
+      // シェア用のリンクを組み立てる
+      const shareText = "今日のおみくじは「" + selected.result + "」でした。\nラッキーアイテム：" + luckyItem;
+      const shareUrl = "https://kazuki5421.github.io/100days-apps/day001/";
+      shareBtn.href = "https://twitter.com/intent/tweet?text=" + encodeURIComponent(shareText)
+        + "&url=" + encodeURIComponent(shareUrl)
+        + "&hashtags=" + encodeURIComponent("100日チャレンジ,おみくじ");
+
+      // 同じ結果が連続しても変化がわかるようアニメーションを再実行
+      resultBox.classList.remove("fade-in");
+      void resultBox.offsetWidth;
+      resultBox.classList.add("fade-in");
+
+      // ボタンの文言を切り替え
+      drawBtn.textContent = "もう一度引く";
+    }
+
+    // ボタンクリック時に実行
+    drawBtn.addEventListener("click", drawOmikuji);
+  </script>
+</body>
+</html>
