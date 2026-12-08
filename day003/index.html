@@ -1,0 +1,431 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>割り勘計算</title>
+    <style>
+      /* 使用する色は2色のみに限定 */
+      :root {
+        --color-bg: #f8f9fa;
+        --color-main: #1d3557;
+      }
+
+      * {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+      }
+
+      body {
+        font-family:
+          "Hiragino Kaku Gothic ProN", "Yu Gothic", Meiryo, sans-serif;
+        background-color: var(--color-bg);
+        color: var(--color-main);
+        min-height: 100vh;
+        min-height: 100dvh;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        padding: 20px 16px;
+      }
+
+      /* メインカード（縦幅が狭い画面でも見切れないようmargin: autoで中央寄せ） */
+      .container {
+        width: 100%;
+        max-width: 400px;
+        margin: auto 0;
+        padding: 26px 22px;
+        border: 2px solid var(--color-main);
+        border-radius: 16px;
+        background-color: var(--color-bg);
+      }
+
+      h1 {
+        font-size: 1.3rem;
+        letter-spacing: 0.15em;
+        text-align: center;
+        padding-bottom: 14px;
+        margin-bottom: 20px;
+        border-bottom: 1px solid var(--color-main);
+      }
+
+      /* 入力項目エリア */
+      .field {
+        margin-bottom: 16px;
+      }
+
+      .field label {
+        display: block;
+        font-size: 0.9rem;
+        font-weight: bold;
+        margin-bottom: 6px;
+      }
+
+      .input-row {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+
+      .input-box {
+        flex: 1;
+        width: 100%;
+        padding: 12px 14px;
+        font-size: 1.2rem;
+        font-weight: bold;
+        color: var(--color-main);
+        background-color: var(--color-bg);
+        border: 2px solid var(--color-main);
+        border-radius: 8px;
+        text-align: right;
+        font-variant-numeric: tabular-nums;
+      }
+
+      .input-box:focus {
+        outline: 2px solid var(--color-main);
+        outline-offset: 2px;
+      }
+      /* プレースホルダーを薄く、細字にする */
+      .input-box::placeholder {
+        color: var(--color-main);
+        opacity: 0.5;
+        font-weight: normal;
+      }
+      .unit-text {
+        font-size: 1rem;
+        font-weight: bold;
+        min-width: 1.5em;
+      }
+
+      /* 人数調整用の＋/−ボタン */
+      .step-btn {
+        width: 44px;
+        height: 48px;
+        font-size: 1.3rem;
+        font-weight: bold;
+        color: var(--color-main);
+        background-color: var(--color-bg);
+        border: 2px solid var(--color-main);
+        border-radius: 8px;
+        cursor: pointer;
+        flex-shrink: 0;
+        transition:
+          background-color 0.15s,
+          color 0.15s;
+      }
+
+      .step-btn:hover {
+        color: var(--color-bg);
+        background-color: var(--color-main);
+      }
+
+      /* 切り上げ単位の切り替えボタン群 */
+      .unit-group {
+        display: grid;
+        grid-template-columns: repeat(5, 1fr);
+        gap: 6px;
+      }
+
+      .unit-btn {
+        padding: 8px 4px;
+        font-size: 0.8rem;
+        font-weight: bold;
+        color: var(--color-main);
+        background-color: var(--color-bg);
+        border: 2px solid var(--color-main);
+        border-radius: 8px;
+        cursor: pointer;
+        transition:
+          background-color 0.15s,
+          color 0.15s;
+      }
+
+      .unit-btn.is-active {
+        color: var(--color-bg);
+        background-color: var(--color-main);
+      }
+
+      /* アクションボタン群 */
+      .actions {
+        display: grid;
+        grid-template-columns: 2fr 1fr;
+        gap: 8px;
+        margin-top: 18px;
+      }
+
+      .btn {
+        padding: 12px;
+        font-size: 0.95rem;
+        font-weight: bold;
+        color: var(--color-main);
+        background-color: var(--color-bg);
+        border: 2px solid var(--color-main);
+        border-radius: 8px;
+        cursor: pointer;
+        transition:
+          background-color 0.15s,
+          color 0.15s;
+      }
+
+      .btn-primary {
+        color: var(--color-bg);
+        background-color: var(--color-main);
+      }
+
+      .btn:hover {
+        color: var(--color-bg);
+        background-color: var(--color-main);
+      }
+
+      .btn-primary:hover {
+        color: var(--color-main);
+        background-color: var(--color-bg);
+      }
+
+      /* 計算結果表示エリア */
+      .result-card {
+        margin-top: 20px;
+        padding: 18px;
+        color: var(--color-bg);
+        background-color: var(--color-main);
+        border-radius: 12px;
+      }
+
+      .per-person-label {
+        font-size: 0.85rem;
+        letter-spacing: 0.08em;
+        margin-bottom: 4px;
+      }
+
+      .per-person-value {
+        font-size: clamp(2rem, 10vw, 2.5rem);
+        font-weight: bold;
+        line-height: 1.2;
+        font-variant-numeric: tabular-nums;
+        padding-bottom: 14px;
+        margin-bottom: 14px;
+        border-bottom: 1px solid var(--color-bg);
+      }
+
+      .sub-results {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 12px;
+      }
+
+      .sub-label {
+        font-size: 0.8rem;
+        margin-bottom: 4px;
+      }
+
+      .sub-value {
+        font-size: 1.2rem;
+        font-weight: bold;
+        font-variant-numeric: tabular-nums;
+      }
+    </style>
+  </head>
+  <body>
+    <main class="container">
+      <h1>割り勘計算</h1>
+
+      <form id="calc-form" novalidate>
+        <div class="field">
+          <label for="total-input">合計金額</label>
+          <div class="input-row">
+            <input
+              id="total-input"
+              class="input-box"
+              type="text"
+              inputmode="numeric"
+              placeholder="例: 10000"
+              autocomplete="off"
+            />
+            <span class="unit-text">円</span>
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="people-input">人数</label>
+          <div class="input-row">
+            <button
+              id="minus-btn"
+              class="step-btn"
+              type="button"
+              aria-label="人数を1人減らす"
+            >
+              −
+            </button>
+            <input
+              id="people-input"
+              class="input-box"
+              type="text"
+              inputmode="numeric"
+              value="2"
+              autocomplete="off"
+            />
+            <button
+              id="plus-btn"
+              class="step-btn"
+              type="button"
+              aria-label="人数を1人増やす"
+            >
+              ＋
+            </button>
+            <span class="unit-text">人</span>
+          </div>
+        </div>
+
+        <div class="field">
+          <label>切り上げ単位</label>
+          <div
+            id="unit-group"
+            class="unit-group"
+            role="group"
+            aria-label="切り上げ単位の選択"
+          >
+            <button class="unit-btn is-active" type="button" data-unit="1">
+              1円
+            </button>
+            <button class="unit-btn" type="button" data-unit="10">10円</button>
+            <button class="unit-btn" type="button" data-unit="100">
+              100円
+            </button>
+            <button class="unit-btn" type="button" data-unit="500">
+              500円
+            </button>
+            <button class="unit-btn" type="button" data-unit="1000">
+              1,000円
+            </button>
+          </div>
+        </div>
+
+        <div class="actions">
+          <button id="calc-btn" class="btn btn-primary" type="submit">
+            計算する
+          </button>
+          <button id="reset-btn" class="btn" type="button">クリア</button>
+        </div>
+      </form>
+
+      <section class="result-card" aria-live="polite">
+        <p class="per-person-label">1人あたり（切り上げ）</p>
+        <p id="per-person" class="per-person-value">--- 円</p>
+
+        <div class="sub-results">
+          <div>
+            <p class="sub-label">集計金額</p>
+            <p id="collected" class="sub-value">--- 円</p>
+          </div>
+          <div>
+            <p class="sub-label">おつり（余り）</p>
+            <p id="change" class="sub-value">--- 円</p>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <script>
+      // DOM要素の取得
+      const calcForm = document.getElementById("calc-form");
+      const totalInput = document.getElementById("total-input");
+      const peopleInput = document.getElementById("people-input");
+      const minusBtn = document.getElementById("minus-btn");
+      const plusBtn = document.getElementById("plus-btn");
+      const unitButtons = document.querySelectorAll(".unit-btn");
+      const perPersonEl = document.getElementById("per-person");
+      const collectedEl = document.getElementById("collected");
+      const changeEl = document.getElementById("change");
+      const resetBtn = document.getElementById("reset-btn");
+
+      // 現在選択中の切り上げ単位（初期値は1円単位）
+      let roundingUnit = 1;
+
+      // 全角数字を半角に変換し、カンマなどの不要文字を除いて整数化
+      function parsePositiveInt(rawValue) {
+        const normalized = String(rawValue)
+          .replace(/[０-９]/g, (ch) =>
+            String.fromCharCode(ch.charCodeAt(0) - 0xfee0),
+          )
+          .replace(/[^0-9]/g, "");
+        if (!normalized) return 0;
+        return parseInt(normalized, 10);
+      }
+
+      // 金額を3桁区切りに整形
+      function formatYen(amount) {
+        return `${amount.toLocaleString("ja-JP")} 円`;
+      }
+
+      // 割り勘結果を計算して画面に反映
+      function calculate() {
+        const total = parsePositiveInt(totalInput.value);
+        const people = parsePositiveInt(peopleInput.value);
+
+        // 合計金額または人数が未入力・0以下の場合は初期表示に戻す
+        if (total <= 0 || people <= 0) {
+          perPersonEl.textContent = "--- 円";
+          collectedEl.textContent = "--- 円";
+          changeEl.textContent = "--- 円";
+          return;
+        }
+
+        // 整数演算で端数を切り上げ計算（浮動小数点の誤差を防止）
+        const denominator = people * roundingUnit;
+        const perPerson =
+          Math.floor((total + denominator - 1) / denominator) * roundingUnit;
+        const collected = perPerson * people;
+        const change = collected - total;
+
+        perPersonEl.textContent = formatYen(perPerson);
+        collectedEl.textContent = formatYen(collected);
+        changeEl.textContent = formatYen(change);
+      }
+
+      // 人数を増減ボタンで変更する処理
+      function adjustPeople(delta) {
+        const current = parsePositiveInt(peopleInput.value) || 1;
+        const next = Math.max(1, current + delta);
+        peopleInput.value = String(next);
+        calculate();
+      }
+
+      // 切り上げ単位ボタンの切り替え処理
+      unitButtons.forEach((btn) => {
+        btn.addEventListener("click", () => {
+          roundingUnit = Number(btn.dataset.unit);
+          unitButtons.forEach((b) => b.classList.remove("is-active"));
+          btn.classList.add("is-active");
+          calculate();
+        });
+      });
+
+      // フォーム送信（「計算する」ボタン・Enterキー）で計算
+      calcForm.addEventListener("submit", (event) => {
+        event.preventDefault();
+        calculate();
+      });
+
+      // 入力中・日本語変換確定時にもリアルタイムで再計算
+      ["input", "change", "compositionend"].forEach((eventName) => {
+        totalInput.addEventListener(eventName, calculate);
+        peopleInput.addEventListener(eventName, calculate);
+      });
+
+      minusBtn.addEventListener("click", () => adjustPeople(-1));
+      plusBtn.addEventListener("click", () => adjustPeople(1));
+
+      // クリアボタンで初期状態へ戻す
+      resetBtn.addEventListener("click", () => {
+        totalInput.value = "";
+        peopleInput.value = "2";
+        roundingUnit = 1;
+        unitButtons.forEach((b) =>
+          b.classList.toggle("is-active", b.dataset.unit === "1"),
+        );
+        calculate();
+      });
+    </script>
+  </body>
+</html>
