@@ -17,3 +17,9 @@
 - 詰まったところ: 集計金額とおつりが表示されない事象が起きたことと、プレースホルダーの文字が濃すぎて入力値と区別しづらかったこと。入力欄を type="text" + inputmode="numeric" に変更して全角・カンマ除去処理を入れ、::placeholder の opacity と font-weight を調整して解決した。
 - 学び: 日本語入力環境では type="number" だと全角やカンマで値が空扱いになるため、JS側で文字を正規化して整数化する方が安定する。また、::placeholder 疑似要素で opacity と font-weight: normal を指定すれば、色数を増やさずにプレースホルダーだけ控えめに見せられる。
 - 公開URL: https://100days-apps.pages.dev/day003/
+
+## Day004 2026-12-10 ToDoリスト
+- プロンプト: 追加・完了つきToDo。localStorage保存で開き直しても残る
+- 詰まったところ: 完了への遷移をドラッグかチェック方式にするか。インタラクティブさを重視してドラッグ式にした。
+- 学び: is-drop-targetで移動先のハイライトの編集が可能
+- 公開URL: https://100days-apps.pages.dev/day004/

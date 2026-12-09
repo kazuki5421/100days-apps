@@ -1,0 +1,654 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ToDoリスト</title>
+  <style>
+    /* 使用する色は2色のみに限定 */
+    :root {
+      --color-bg: #f7f9f7;
+      --color-main: #1b4332;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: "Hiragino Kaku Gothic ProN", "Yu Gothic", Meiryo, sans-serif;
+      background-color: var(--color-bg);
+      color: var(--color-main);
+      min-height: 100vh;
+      min-height: 100dvh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 20px 12px;
+    }
+
+    /* メインカード */
+    .container {
+      width: 100%;
+      max-width: 720px;
+      margin: auto 0;
+      padding: 24px 18px;
+      border: 2px solid var(--color-main);
+      border-radius: 16px;
+      background-color: var(--color-bg);
+    }
+
+    h1 {
+      font-size: 1.35rem;
+      letter-spacing: 0.12em;
+      text-align: center;
+      padding-bottom: 12px;
+      margin-bottom: 18px;
+      border-bottom: 1px solid var(--color-main);
+    }
+
+    /* 入力フォーム */
+    .todo-form {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+
+    .todo-input {
+      flex: 1;
+      min-width: 0;
+      padding: 12px 14px;
+      font-size: 1rem;
+      color: var(--color-main);
+      background-color: var(--color-bg);
+      border: 2px solid var(--color-main);
+      border-radius: 8px;
+    }
+
+    .todo-input:focus {
+      outline: 2px solid var(--color-main);
+      outline-offset: 2px;
+    }
+
+    .todo-input::placeholder {
+      color: var(--color-main);
+      opacity: 0.4;
+      font-weight: normal;
+    }
+
+    .add-btn {
+      padding: 12px 18px;
+      font-size: 0.95rem;
+      font-weight: bold;
+      color: var(--color-bg);
+      background-color: var(--color-main);
+      border: 2px solid var(--color-main);
+      border-radius: 8px;
+      cursor: pointer;
+      white-space: nowrap;
+      flex-shrink: 0;
+      transition: background-color 0.15s, color 0.15s, transform 0.1s;
+    }
+
+    .add-btn:hover {
+      color: var(--color-main);
+      background-color: var(--color-bg);
+    }
+
+    .add-btn:active {
+      transform: scale(0.97);
+    }
+
+    /* 操作ガイド */
+    .hint {
+      font-size: 0.8rem;
+      text-align: center;
+      opacity: 0.7;
+      margin-bottom: 16px;
+    }
+
+    /* 横並びの2カラムボード（スマホでも横並びを維持） */
+    .board {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      align-items: start;
+    }
+
+    /* 各ボックス（未完了 / 完了済） */
+    .column {
+      min-width: 0;
+      min-height: 240px;
+      padding: 12px 10px;
+      border: 2px solid var(--color-main);
+      border-radius: 12px;
+      background-color: var(--color-bg);
+      transition: transform 0.15s ease, outline-color 0.15s ease;
+    }
+
+    /* 完了済ボックスは破線枠で未完了と視覚的に区別 */
+    .column-done {
+      border-style: dashed;
+    }
+
+    /* ドラッグ・スワイプで移動先になったときのハイライト */
+    .column.is-drop-target {
+      border-style: solid;
+      outline: 3px solid var(--color-main);
+      outline-offset: 2px;
+    }
+
+    .column-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 8px;
+      margin-bottom: 10px;
+      border-radius: 8px;
+      border-bottom: 1px solid var(--color-main);
+    }
+
+    .column.is-drop-target .column-header {
+      background-color: var(--color-main);
+      color: var(--color-bg);
+    }
+
+    .column-title {
+      font-size: 0.92rem;
+      font-weight: bold;
+      letter-spacing: 0.05em;
+    }
+
+    .column-count {
+      font-size: 0.75rem;
+      font-weight: bold;
+      padding: 2px 8px;
+      border: 1px solid currentColor;
+      border-radius: 999px;
+      white-space: nowrap;
+    }
+
+    /* タスク一覧 */
+    .todo-list {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    /* タスクカード（縦スクロールを妨げず横スワイプ・ドラッグを拾う設定） */
+    .todo-item {
+      display: flex;
+      align-items: flex-start;
+      gap: 8px;
+      padding: 10px 8px;
+      border: 1.5px solid var(--color-main);
+      border-radius: 8px;
+      background-color: var(--color-bg);
+      cursor: grab;
+      user-select: none;
+      -webkit-user-select: none;
+      touch-action: pan-y;
+      transition: opacity 0.15s, transform 0.15s;
+    }
+
+    .todo-item:active {
+      cursor: grabbing;
+    }
+
+    .todo-item:focus-visible {
+      outline: 2px solid var(--color-main);
+      outline-offset: 2px;
+    }
+
+    /* ドラッグ元のカードは薄い破線枠で残す */
+    .todo-item.is-dragging-source {
+      opacity: 0.3;
+      border-style: dashed;
+    }
+
+    /* 指やカーソルに追従するフローティングカード */
+    .drag-ghost {
+      position: fixed;
+      z-index: 1000;
+      pointer-events: none;
+      margin: 0;
+      box-shadow: 4px 4px 0 var(--color-main);
+      opacity: 0.96;
+      cursor: grabbing;
+    }
+
+    /* ドラッグ可能なことを示す控えめな目印 */
+    .drag-handle {
+      font-size: 0.9rem;
+      line-height: 1.35;
+      opacity: 0.5;
+      flex-shrink: 0;
+    }
+
+    /* タスク本文（完了済でも取り消し線は引かない） */
+    .todo-text {
+      flex: 1;
+      min-width: 0;
+      font-size: 0.92rem;
+      line-height: 1.4;
+      word-break: break-word;
+      overflow-wrap: anywhere;
+    }
+
+    /* 削除ボタン（横並びでも場所を取らないコンパクト設計） */
+    .delete-btn {
+      width: 24px;
+      height: 24px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.9rem;
+      font-weight: bold;
+      line-height: 1;
+      color: var(--color-main);
+      background-color: var(--color-bg);
+      border: 1.5px solid var(--color-main);
+      border-radius: 6px;
+      cursor: pointer;
+      flex-shrink: 0;
+      transition: background-color 0.15s, color 0.15s;
+    }
+
+    .delete-btn:hover {
+      color: var(--color-bg);
+      background-color: var(--color-main);
+    }
+
+    /* 空状態の表示 */
+    .empty-message {
+      text-align: center;
+      font-size: 0.8rem;
+      opacity: 0.55;
+      padding: 24px 6px;
+    }
+
+    /* スマホ幅での余白と文字サイズを微調整 */
+    @media (max-width: 480px) {
+      body {
+        padding: 14px 8px;
+      }
+
+      .container {
+        padding: 18px 10px;
+      }
+
+      .board {
+        gap: 8px;
+      }
+
+      .column {
+        padding: 10px 6px;
+        min-height: 210px;
+      }
+
+      .column-header {
+        padding: 4px 4px;
+      }
+
+      .column-title {
+        font-size: 0.82rem;
+      }
+
+      .column-count {
+        font-size: 0.7rem;
+        padding: 1px 6px;
+      }
+
+      .todo-item {
+        gap: 6px;
+        padding: 8px 6px;
+      }
+
+      .todo-text {
+        font-size: 0.85rem;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="container">
+    <h1>ToDoリスト</h1>
+
+    <form id="todo-form" class="todo-form">
+      <input
+        id="todo-input"
+        class="todo-input"
+        type="text"
+        placeholder="やることを入力..."
+        aria-label="やること"
+        autocomplete="off"
+      >
+      <button class="add-btn" type="submit">追加</button>
+    </form>
+
+    <p class="hint">タスクを隣のボックスへドラッグ、または左右にスワイプして移動できます</p>
+
+    <div class="board">
+      <!-- 左側：未完了ボックス -->
+      <section id="active-column" class="column column-active" aria-labelledby="active-heading">
+        <div class="column-header">
+          <h2 id="active-heading" class="column-title">未完了</h2>
+          <span id="remaining-count" class="column-count">0件</span>
+        </div>
+        <ul id="todo-list" class="todo-list"></ul>
+        <p id="empty-active" class="empty-message">タスクなし</p>
+      </section>
+
+      <!-- 右側：完了済ボックス -->
+      <section id="done-column" class="column column-done" aria-labelledby="done-heading">
+        <div class="column-header">
+          <h2 id="done-heading" class="column-title">完了済</h2>
+          <span id="done-count" class="column-count">0件</span>
+        </div>
+        <ul id="completed-list" class="todo-list"></ul>
+        <p id="empty-done" class="empty-message">完了なし</p>
+      </section>
+    </div>
+  </main>
+
+  <script>
+    // localStorageの保存キー
+    const STORAGE_KEY = "day004_todo_items";
+
+    // スワイプ移動と判定する横移動距離（px）
+    const SWIPE_THRESHOLD = 48;
+
+    // DOM要素の取得
+    const todoForm = document.getElementById("todo-form");
+    const todoInput = document.getElementById("todo-input");
+    const activeColumn = document.getElementById("active-column");
+    const doneColumn = document.getElementById("done-column");
+    const todoList = document.getElementById("todo-list");
+    const completedList = document.getElementById("completed-list");
+    const emptyActiveEl = document.getElementById("empty-active");
+    const emptyDoneEl = document.getElementById("empty-done");
+    const remainingCountEl = document.getElementById("remaining-count");
+    const doneCountEl = document.getElementById("done-count");
+
+    // タスク一覧を保持する配列
+    let todos = loadTodos();
+
+    // ドラッグ・スワイプ操作の状態をまとめて管理
+    let dragState = null;
+
+    // localStorageからタスクを読み込む
+    function loadTodos() {
+      try {
+        const saved = localStorage.getItem(STORAGE_KEY);
+        if (!saved) return [];
+        const parsed = JSON.parse(saved);
+        return Array.isArray(parsed) ? parsed : [];
+      } catch (e) {
+        return [];
+      }
+    }
+
+    // タスク配列をlocalStorageへ保存する
+    function saveTodos() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(todos));
+      } catch (e) {
+        // ストレージが利用できない環境では画面上の動作のみ継続
+      }
+    }
+
+    // 指定した座標がボックスの領域内にあるかを判定
+    function isPointInside(element, x, y) {
+      const rect = element.getBoundingClientRect();
+      return x >= rect.left && x <= rect.right && y >= rect.top && y <= rect.bottom;
+    }
+
+    // 移動先ボックスのハイライトを解除
+    function clearDropTargets() {
+      activeColumn.classList.remove("is-drop-target");
+      doneColumn.classList.remove("is-drop-target");
+    }
+
+    // 現在のポインタ位置またはスワイプ距離から、反対側へ移動すべきかを判定
+    function shouldMoveToOpposite(state, clientX, clientY) {
+      const dx = clientX - state.startX;
+      const targetColumn = state.originDone ? activeColumn : doneColumn;
+
+      // 反対側のボックス上にポインタが入っている場合は移動対象
+      if (isPointInside(targetColumn, clientX, clientY)) {
+        return true;
+      }
+
+      // 未完了→右スワイプ、完了済→左スワイプで閾値を超えた場合も移動対象
+      if (!state.originDone && dx >= SWIPE_THRESHOLD) return true;
+      if (state.originDone && dx <= -SWIPE_THRESHOLD) return true;
+
+      return false;
+    }
+
+    // ドラッグ開始（ゴースト要素を作って指やカーソルに追従させる）
+    function beginDrag(state) {
+      state.isDragging = true;
+      const rect = state.sourceEl.getBoundingClientRect();
+      state.offsetX = state.startX - rect.left;
+      state.offsetY = state.startY - rect.top;
+
+      const ghost = state.sourceEl.cloneNode(true);
+      ghost.classList.add("drag-ghost");
+      ghost.style.width = `${rect.width}px`;
+      ghost.style.left = `${rect.left}px`;
+      ghost.style.top = `${rect.top}px`;
+      document.body.appendChild(ghost);
+
+      state.ghostEl = ghost;
+      state.sourceEl.classList.add("is-dragging-source");
+      document.body.style.overflow = "hidden";
+
+      try {
+        state.sourceEl.setPointerCapture(state.pointerId);
+      } catch (e) {}
+    }
+
+    // ドラッグ終了時の後片付け
+    function cleanupDrag() {
+      if (!dragState) return;
+      if (dragState.ghostEl) {
+        dragState.ghostEl.remove();
+      }
+      if (dragState.sourceEl) {
+        dragState.sourceEl.classList.remove("is-dragging-source");
+      }
+      document.body.style.overflow = "";
+      clearDropTargets();
+      dragState = null;
+    }
+
+    // ポインタ移動時の処理（ドラッグ開始判定・ゴースト追従・移動先ハイライト）
+    function handlePointerMove(event) {
+      if (!dragState || event.pointerId !== dragState.pointerId) return;
+
+      const dx = event.clientX - dragState.startX;
+      const dy = event.clientY - dragState.startY;
+
+      if (!dragState.isDragging) {
+        // タッチ操作では縦スクロールを優先し、横方向の動きでドラッグを開始
+        if (event.pointerType === "touch") {
+          if (Math.abs(dy) > 12 && Math.abs(dy) > Math.abs(dx)) {
+            cleanupDrag();
+            return;
+          }
+          if (Math.abs(dx) < 10) return;
+        } else {
+          // マウス操作では少し動かした時点でドラッグを開始
+          if (Math.hypot(dx, dy) < 6) return;
+        }
+        beginDrag(dragState);
+      }
+
+      // ゴーストをポインタ位置へ移動
+      dragState.ghostEl.style.left = `${event.clientX - dragState.offsetX}px`;
+      dragState.ghostEl.style.top = `${event.clientY - dragState.offsetY}px`;
+
+      // 移動条件を満たしていれば相手側のボックスをハイライト
+      clearDropTargets();
+      if (shouldMoveToOpposite(dragState, event.clientX, event.clientY)) {
+        const targetColumn = dragState.originDone ? activeColumn : doneColumn;
+        targetColumn.classList.add("is-drop-target");
+      }
+    }
+
+    // ポインタを離したときの確定処理
+    function handlePointerUp(event) {
+      if (!dragState || event.pointerId !== dragState.pointerId) return;
+
+      const currentState = dragState;
+      const shouldMove =
+        currentState.isDragging &&
+        shouldMoveToOpposite(currentState, event.clientX, event.clientY);
+
+      cleanupDrag();
+
+      if (shouldMove) {
+        moveTodo(currentState.todoId, !currentState.originDone);
+      }
+    }
+
+    // 1件分のタスクカード（li）を生成
+    function createTodoElement(todo) {
+      const li = document.createElement("li");
+      li.className = "todo-item";
+      li.tabIndex = 0;
+      li.setAttribute(
+        "aria-label",
+        `${todo.text}（${todo.done ? "完了済" : "未完了"}・ドラッグまたは左右スワイプで移動）`
+      );
+
+      // ドラッグ開始の検知（削除ボタン上では開始しない）
+      li.addEventListener("pointerdown", (event) => {
+        if (event.target.closest(".delete-btn")) return;
+        if (event.pointerType === "mouse" && event.button !== 0) return;
+
+        dragState = {
+          todoId: todo.id,
+          originDone: todo.done,
+          sourceEl: li,
+          ghostEl: null,
+          pointerId: event.pointerId,
+          startX: event.clientX,
+          startY: event.clientY,
+          offsetX: 0,
+          offsetY: 0,
+          isDragging: false
+        };
+      });
+
+      // キーボード操作でも左右キーで移動できるように補助
+      li.addEventListener("keydown", (event) => {
+        if (!todo.done && event.key === "ArrowRight") {
+          moveTodo(todo.id, true);
+        } else if (todo.done && event.key === "ArrowLeft") {
+          moveTodo(todo.id, false);
+        }
+      });
+
+      const handle = document.createElement("span");
+      handle.className = "drag-handle";
+      handle.textContent = "⋮⋮";
+      handle.setAttribute("aria-hidden", "true");
+
+      const textSpan = document.createElement("span");
+      textSpan.className = "todo-text";
+      textSpan.textContent = todo.text;
+
+      const deleteBtn = document.createElement("button");
+      deleteBtn.type = "button";
+      deleteBtn.className = "delete-btn";
+      deleteBtn.textContent = "×";
+      deleteBtn.setAttribute("aria-label", `${todo.text}を削除`);
+      deleteBtn.addEventListener("click", () => deleteTodo(todo.id));
+
+      li.append(handle, textSpan, deleteBtn);
+      return li;
+    }
+
+    // 未完了・完了済それぞれのボックスに振り分けて描画
+    function renderTodos() {
+      todoList.innerHTML = "";
+      completedList.innerHTML = "";
+
+      const activeTodos = todos.filter((todo) => !todo.done);
+      const doneTodos = todos.filter((todo) => todo.done);
+
+      remainingCountEl.textContent = `${activeTodos.length}件`;
+      doneCountEl.textContent = `${doneTodos.length}件`;
+
+      emptyActiveEl.style.display = activeTodos.length === 0 ? "block" : "none";
+      emptyDoneEl.style.display = doneTodos.length === 0 ? "block" : "none";
+
+      activeTodos.forEach((todo) => {
+        todoList.appendChild(createTodoElement(todo));
+      });
+
+      doneTodos.forEach((todo) => {
+        completedList.appendChild(createTodoElement(todo));
+      });
+    }
+
+    // 新しいタスクを未完了の先頭に追加する（空や空白のみは無視）
+    function addTodo(rawText) {
+      const text = rawText.trim();
+      if (!text) return;
+
+      const newTodo = {
+        id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+        text,
+        done: false
+      };
+
+      todos.unshift(newTodo);
+      saveTodos();
+      renderTodos();
+    }
+
+    // タスクの完了状態を切り替え、移動先ボックスの先頭に配置
+    function moveTodo(id, nextDone) {
+      const target = todos.find((todo) => todo.id === id);
+      if (!target || target.done === nextDone) return;
+
+      todos = [
+        { ...target, done: nextDone },
+        ...todos.filter((todo) => todo.id !== id)
+      ];
+      saveTodos();
+      renderTodos();
+    }
+
+    // タスクを削除する
+    function deleteTodo(id) {
+      todos = todos.filter((todo) => todo.id !== id);
+      saveTodos();
+      renderTodos();
+    }
+
+    // フォーム送信時にタスクを追加
+    todoForm.addEventListener("submit", (event) => {
+      event.preventDefault();
+      addTodo(todoInput.value);
+      todoInput.value = "";
+      todoInput.focus();
+    });
+
+    // グローバルでポインタ移動・終了を監視
+    window.addEventListener("pointermove", handlePointerMove);
+    window.addEventListener("pointerup", handlePointerUp);
+    window.addEventListener("pointercancel", cleanupDrag);
+
+    // 初回描画
+    renderTodos();
+  </script>
+</body>
+</html>
