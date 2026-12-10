@@ -1,0 +1,667 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>日本の雑学 3択クイズ</title>
+  <style>
+    /* 使用する色は2色のみに限定 */
+    :root {
+      --color-bg: #fbf9f5;
+      --color-main: #5c3a21;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: "Hiragino Kaku Gothic ProN", "Yu Gothic", Meiryo, sans-serif;
+      background-color: var(--color-bg);
+      color: var(--color-main);
+      min-height: 100vh;
+      min-height: 100dvh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 24px 16px;
+    }
+
+    /* メインカード */
+    .container {
+      width: 100%;
+      max-width: 480px;
+      margin: auto 0;
+      padding: 28px 22px;
+      border: 2px solid var(--color-main);
+      border-radius: 16px;
+      background-color: var(--color-bg);
+    }
+
+    h1 {
+      font-size: 1.3rem;
+      letter-spacing: 0.12em;
+      text-align: center;
+      padding-bottom: 14px;
+      margin-bottom: 18px;
+      border-bottom: 1px solid var(--color-main);
+    }
+
+    /* 進行状況エリア */
+    .progress-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.85rem;
+      font-weight: bold;
+      margin-bottom: 8px;
+    }
+
+    .progress-track {
+      width: 100%;
+      height: 8px;
+      border: 1px solid var(--color-main);
+      border-radius: 999px;
+      overflow: hidden;
+      margin-bottom: 22px;
+    }
+
+    .progress-bar {
+      width: 0%;
+      height: 100%;
+      background-color: var(--color-main);
+      transition: width 0.3s ease;
+    }
+
+    /* 問題文 */
+    .question-text {
+      font-size: 1.08rem;
+      font-weight: bold;
+      line-height: 1.65;
+      margin-bottom: 20px;
+      min-height: 3.3em;
+    }
+
+    /* 3択ボタン一覧 */
+    .choices {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .choice-btn {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 14px 16px;
+      font-size: 1rem;
+      font-weight: bold;
+      text-align: left;
+      color: var(--color-main);
+      background-color: var(--color-bg);
+      border: 2px solid var(--color-main);
+      border-radius: 10px;
+      cursor: pointer;
+      transition: background-color 0.2s ease, color 0.2s ease, opacity 0.2s ease, transform 0.1s ease;
+    }
+
+    .choice-btn:hover:not(:disabled) {
+      color: var(--color-bg);
+      background-color: var(--color-main);
+    }
+
+    .choice-btn:active:not(:disabled) {
+      transform: scale(0.98);
+    }
+
+    .choice-btn:disabled {
+      cursor: default;
+    }
+
+    /* 選択肢の番号ラベル（A / B / C） */
+    .choice-label {
+      width: 26px;
+      height: 26px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.85rem;
+      border: 1.5px solid currentColor;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+
+    .choice-text {
+      flex: 1;
+      line-height: 1.4;
+    }
+
+    .choice-mark {
+      font-size: 0.85rem;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    /* 回答後の状態表現（2色のまま塗りつぶし・破線・透明度で区別） */
+    .choice-btn.is-correct {
+      color: var(--color-bg);
+      background-color: var(--color-main);
+    }
+
+    .choice-btn.is-wrong {
+      border-style: dashed;
+      opacity: 0.7;
+    }
+
+    .choice-btn.is-muted {
+      opacity: 0.35;
+    }
+
+    /* 回答後に正誤・解説・次へボタンを「にゅっ」と開くラッパー */
+    .reveal-wrap {
+      display: grid;
+      grid-template-rows: 0fr;
+      opacity: 0;
+      transform: translateY(-6px);
+      pointer-events: none;
+      transition:
+        grid-template-rows 0.42s ease,
+        opacity 0.38s ease,
+        transform 0.42s ease;
+    }
+
+    .reveal-wrap.is-open {
+      grid-template-rows: 1fr;
+      opacity: 1;
+      transform: translateY(0);
+      pointer-events: auto;
+    }
+
+    /* 次の問題へ移る際のリセット時はアニメーションなしで即座に閉じる */
+    .reveal-wrap.no-transition {
+      transition: none;
+    }
+
+    .reveal-inner {
+      overflow: hidden;
+      padding: 0 2px;
+    }
+
+    /* 正誤と豆知識のフィードバック欄 */
+    .feedback-box {
+      margin-top: 18px;
+      margin-bottom: 14px;
+      padding: 14px 16px;
+      border: 1.5px solid var(--color-main);
+      border-radius: 10px;
+    }
+
+    .feedback-box.is-wrong {
+      border-style: dashed;
+    }
+
+    .feedback-status {
+      font-size: 1rem;
+      font-weight: bold;
+      margin-bottom: 6px;
+    }
+
+    .feedback-note {
+      font-size: 0.88rem;
+      line-height: 1.55;
+    }
+
+    /* 次へ・再挑戦ボタン */
+    .action-btn {
+      width: 100%;
+      padding: 14px 20px;
+      font-size: 1rem;
+      font-weight: bold;
+      letter-spacing: 0.08em;
+      color: var(--color-bg);
+      background-color: var(--color-main);
+      border: 2px solid var(--color-main);
+      border-radius: 10px;
+      cursor: pointer;
+      transition: background-color 0.2s ease, color 0.2s ease, transform 0.1s ease;
+    }
+
+    .action-btn:hover {
+      color: var(--color-main);
+      background-color: var(--color-bg);
+    }
+
+    .action-btn:active {
+      transform: scale(0.98);
+    }
+
+    /* 結果画面 */
+    .result-screen {
+      text-align: center;
+    }
+
+    .result-heading {
+      font-size: 0.95rem;
+      letter-spacing: 0.1em;
+      margin-bottom: 10px;
+    }
+
+    .result-score {
+      font-size: clamp(2.4rem, 11vw, 3.2rem);
+      font-weight: bold;
+      line-height: 1.2;
+      margin-bottom: 12px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .result-comment {
+      font-size: 0.95rem;
+      line-height: 1.6;
+      padding: 14px;
+      border: 1.5px dashed var(--color-main);
+      border-radius: 10px;
+      margin-bottom: 18px;
+    }
+
+    /* 問題ごとの○×一覧 */
+    .result-summary {
+      list-style: none;
+      text-align: left;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin-bottom: 22px;
+    }
+
+    .summary-item {
+      display: flex;
+      align-items: baseline;
+      gap: 8px;
+      font-size: 0.85rem;
+      line-height: 1.45;
+      padding-bottom: 6px;
+      border-bottom: 1px dotted var(--color-main);
+    }
+
+    .summary-mark {
+      font-weight: bold;
+      flex-shrink: 0;
+    }
+
+    /* 表示切り替え用のユーティリティ */
+    .is-hidden {
+      display: none;
+    }
+  </style>
+</head>
+<body>
+  <main class="container">
+    <h1>日本の雑学 3択クイズ</h1>
+
+    <!-- クイズ出題画面 -->
+    <section id="quiz-screen">
+      <div class="progress-header">
+        <span id="question-count">第 1 問 / 全 5 問</span>
+        <span id="current-score">正解数: 0</span>
+      </div>
+
+      <div class="progress-track" aria-hidden="true">
+        <div id="progress-bar" class="progress-bar"></div>
+      </div>
+
+      <p id="question-text" class="question-text"></p>
+
+      <div id="choices" class="choices" role="group" aria-label="選択肢"></div>
+
+      <!-- 回答後に高さ0からにゅっと展開されるエリア -->
+      <div id="reveal-wrap" class="reveal-wrap" aria-hidden="true">
+        <div class="reveal-inner">
+          <div id="feedback-box" class="feedback-box" aria-live="polite">
+            <p id="feedback-status" class="feedback-status"></p>
+            <p id="feedback-note" class="feedback-note"></p>
+          </div>
+          <button id="next-btn" class="action-btn" type="button">次の問題へ</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- 最終結果画面 -->
+    <section id="result-screen" class="result-screen is-hidden" aria-live="polite">
+      <p class="result-heading">最終結果</p>
+      <p id="result-score" class="result-score"></p>
+      <p id="result-comment" class="result-comment"></p>
+      <ul id="result-summary" class="result-summary"></ul>
+      <button id="retry-btn" class="action-btn" type="button">もう一度挑戦する</button>
+    </section>
+  </main>
+
+  <script>
+    // 1回のプレイで出題する問題数（15に変えると全15問をランダム順で出題可能）
+    const QUESTIONS_PER_ROUND = 5;
+
+    // 日本に関する身近な雑学クイズのストック（全15問）
+    const quizPool = [
+      {
+        question: "日本で北海道の次に面積が大きい都道府県はどこでしょう？",
+        choices: ["岩手県", "福島県", "長野県"],
+        answerIndex: 0,
+        note: "1位が北海道、2位が岩手県、3位が福島県です。岩手県は四国4県を合わせた面積の約8割にあたります。"
+      },
+      {
+        question: "日本の1円玉の重さは、ぴったり何グラムに決められているでしょう？",
+        choices: ["1グラム", "2グラム", "3グラム"],
+        answerIndex: 0,
+        note: "1円玉はアルミニウム100%で作られており、重さはちょうど1グラム、直径はちょうど2センチです。"
+      },
+      {
+        question: "日本標準時子午線（東経135度）が通る「時のまち」として知られる都市はどこでしょう？",
+        choices: ["京都府京都市", "兵庫県明石市", "静岡県静岡市"],
+        answerIndex: 1,
+        note: "兵庫県明石市には東経135度線が通っており、その真上に明石市立天文科学館が建てられています。"
+      },
+      {
+        question: "日本の「国鳥」に選ばれている鳥はどれでしょう？",
+        choices: ["トキ", "ツル", "キジ"],
+        answerIndex: 2,
+        note: "1947年に日本鳥学会によってキジが国鳥に選ばれました。昔話「桃太郎」にも登場する身近な鳥です。"
+      },
+      {
+        question: "おせち料理の定番「数の子」は、どの魚の卵でしょう？",
+        choices: ["ニシン", "サケ", "タラ"],
+        answerIndex: 0,
+        note: "ニシン（二親）から多くの子が生まれることにちなみ、子孫繁栄の縁起物として親しまれています。"
+      },
+      {
+        question: "日本の都道府県の中で、最も面積が小さいのはどこでしょう？",
+        choices: ["大阪府", "東京都", "香川県"],
+        answerIndex: 2,
+        note: "香川県が最小で、次いで2番目に小さいのが大阪府、3番目が東京都です。"
+      },
+      {
+        question: "日本で最も全長が長い川はどれでしょう？",
+        choices: ["信濃川", "利根川", "石狩川"],
+        answerIndex: 0,
+        note: "長野県から新潟県へ流れる信濃川が全長367kmで日本一です。流域面積では利根川が1位になります。"
+      },
+      {
+        question: "日本で最も水深が深い湖はどれでしょう？",
+        choices: ["琵琶湖", "摩周湖", "田沢湖"],
+        answerIndex: 2,
+        note: "秋田県の田沢湖が最大水深423.4mで日本一です。2位は北海道の支笏湖（約360m）です。"
+      },
+      {
+        question: "日本の5円玉の表面にデザインされている植物はどれでしょう？",
+        choices: ["稲穂", "桜", "桐"],
+        answerIndex: 0,
+        note: "5円玉の表には農業を表す「稲穂」、工業の「歯車」、水産業の「水」が描かれています。"
+      },
+      {
+        question: "日本の47都道府県のうち、海に面していない「内陸県」はいくつあるでしょう？",
+        choices: ["6つ", "8つ", "10個"],
+        answerIndex: 1,
+        note: "栃木・群馬・埼玉・山梨・長野・岐阜・滋賀・奈良の8県が海に面していない内陸県です。"
+      },
+      {
+        question: "1872年（明治5年）に日本で初めて鉄道が開業した区間はどこでしょう？",
+        choices: ["新橋〜横浜", "東京〜大阪", "上野〜高崎"],
+        answerIndex: 0,
+        note: "新橋〜横浜間の約29kmを当時およそ53分で結んでいました。開業日の10月14日は「鉄道の日」です。"
+      },
+      {
+        question: "将棋の対局開始時に、1人のプレイヤーが盤上に並べる駒の数は合計何枚でしょう？",
+        choices: ["16枚", "20枚", "24枚"],
+        answerIndex: 1,
+        note: "玉・飛・角が各1枚、金・銀・桂・香が各2枚、歩が9枚の計20枚（2人合わせて40枚）を使います。"
+      },
+      {
+        question: "お寿司屋さんの専門用語で「あがり」とは何を指すでしょう？",
+        choices: ["お茶", "しょうゆ", "お会計"],
+        answerIndex: 0,
+        note: "本来は食事の最後（上がり）に出すお茶のことでしたが、現在はお寿司屋さんのお茶全般を指します。"
+      },
+      {
+        question: "日本で富士山に次いで2番目に標高が高い山はどれでしょう？",
+        choices: ["北岳", "奥穂高岳", "槍ヶ岳"],
+        answerIndex: 0,
+        note: "山梨県の南アルプスにある北岳（標高3,193m）が日本で2番目に高い山です。"
+      },
+      {
+        question: "日本の都道府県名に最も多く使われている漢字はどれでしょう？",
+        choices: ["山", "島", "川"],
+        answerIndex: 0,
+        note: "山形・山梨・富山・和歌山・岡山・山口の6県に「山」が使われています。次点は「島」の5県です。"
+      }
+    ];
+
+    // 選択肢に付けるアルファベットラベル
+    const CHOICE_LABELS = ["A", "B", "C"];
+
+    // DOM要素の取得
+    const quizScreen = document.getElementById("quiz-screen");
+    const resultScreen = document.getElementById("result-screen");
+    const questionCountEl = document.getElementById("question-count");
+    const currentScoreEl = document.getElementById("current-score");
+    const progressBarEl = document.getElementById("progress-bar");
+    const questionTextEl = document.getElementById("question-text");
+    const choicesEl = document.getElementById("choices");
+    const revealWrap = document.getElementById("reveal-wrap");
+    const feedbackBox = document.getElementById("feedback-box");
+    const feedbackStatusEl = document.getElementById("feedback-status");
+    const feedbackNoteEl = document.getElementById("feedback-note");
+    const nextBtn = document.getElementById("next-btn");
+    const resultScoreEl = document.getElementById("result-score");
+    const resultCommentEl = document.getElementById("result-comment");
+    const resultSummaryEl = document.getElementById("result-summary");
+    const retryBtn = document.getElementById("retry-btn");
+
+    // 1プレイ分の出題リストと進行状態
+    let roundQuizzes = [];
+    let currentIndex = 0;
+    let score = 0;
+    let isAnswered = false;
+    let answerLogs = [];
+
+    // 配列を破壊せずランダムに並び替える（Fisher-Yates法）
+    function shuffleArray(source) {
+      const copied = [...source];
+      for (let i = copied.length - 1; i > 0; i -= 1) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [copied[i], copied[j]] = [copied[j], copied[i]];
+      }
+      return copied;
+    }
+
+    // 15問の中からランダム抽出し、各問題の選択肢もシャッフルして準備する
+    function buildRoundQuizzes() {
+      const picked = shuffleArray(quizPool).slice(0, QUESTIONS_PER_ROUND);
+      return picked.map((item) => {
+        const shuffledChoices = shuffleArray(
+          item.choices.map((text, idx) => ({
+            text,
+            isCorrect: idx === item.answerIndex
+          }))
+        );
+        return {
+          question: item.question,
+          choices: shuffledChoices,
+          note: item.note
+        };
+      });
+    }
+
+    // 解説・次へエリアをアニメーションなしで即座に閉じる
+    function resetRevealInstant() {
+      revealWrap.classList.add("no-transition");
+      revealWrap.classList.remove("is-open");
+      revealWrap.setAttribute("aria-hidden", "true");
+      feedbackBox.classList.remove("is-wrong");
+      // レイアウトを確定させてからtransitionを復帰
+      void revealWrap.offsetHeight;
+      revealWrap.classList.remove("no-transition");
+    }
+
+    // 現在の問題を描画する
+    function renderQuestion() {
+      const currentQuiz = roundQuizzes[currentIndex];
+      isAnswered = false;
+
+      // 進行状況とプログレスバーを更新
+      questionCountEl.textContent = `第 ${currentIndex + 1} 問 / 全 ${roundQuizzes.length} 問`;
+      currentScoreEl.textContent = `正解数: ${score}`;
+      const progressRatio = (currentIndex / roundQuizzes.length) * 100;
+      progressBarEl.style.width = `${progressRatio}%`;
+
+      // 問題文を表示し、解説エリアを閉じた状態にリセット
+      questionTextEl.textContent = currentQuiz.question;
+      resetRevealInstant();
+
+      // シャッフル済みの選択肢ボタンを生成
+      choicesEl.innerHTML = "";
+      currentQuiz.choices.forEach((choice, idx) => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "choice-btn";
+
+        const labelSpan = document.createElement("span");
+        labelSpan.className = "choice-label";
+        labelSpan.textContent = CHOICE_LABELS[idx];
+
+        const textSpan = document.createElement("span");
+        textSpan.className = "choice-text";
+        textSpan.textContent = choice.text;
+
+        const markSpan = document.createElement("span");
+        markSpan.className = "choice-mark";
+
+        btn.append(labelSpan, textSpan, markSpan);
+        btn.addEventListener("click", () => handleAnswer(idx));
+        choicesEl.appendChild(btn);
+      });
+    }
+
+    // 選択肢タップ時の正誤判定と「にゅっ」と開く表示処理
+    function handleAnswer(selectedIndex) {
+      if (isAnswered) return;
+      isAnswered = true;
+
+      const currentQuiz = roundQuizzes[currentIndex];
+      const selectedChoice = currentQuiz.choices[selectedIndex];
+      const correctChoice = currentQuiz.choices.find((c) => c.isCorrect);
+      const isCorrect = selectedChoice.isCorrect;
+
+      if (isCorrect) {
+        score += 1;
+      }
+
+      // 最終結果の振り返り用に記録
+      answerLogs.push({
+        correctAnswer: correctChoice.text,
+        isCorrect
+      });
+
+      // 全ボタンを無効化し、正解・不正解のスタイルを反映
+      const buttons = choicesEl.querySelectorAll(".choice-btn");
+      buttons.forEach((btn, idx) => {
+        btn.disabled = true;
+        const markEl = btn.querySelector(".choice-mark");
+        const choice = currentQuiz.choices[idx];
+
+        if (choice.isCorrect) {
+          btn.classList.add("is-correct");
+          markEl.textContent = "○ 正解";
+        } else if (idx === selectedIndex) {
+          btn.classList.add("is-wrong");
+          markEl.textContent = "× 不正解";
+        } else {
+          btn.classList.add("is-muted");
+        }
+      });
+
+      // 正解数表示とプログレスバーを更新
+      currentScoreEl.textContent = `正解数: ${score}`;
+      const progressRatio = ((currentIndex + 1) / roundQuizzes.length) * 100;
+      progressBarEl.style.width = `${progressRatio}%`;
+
+      // 判定結果と解説文をセットし、ボタン文言を切り替え
+      feedbackStatusEl.textContent = isCorrect
+        ? "○ 正解！"
+        : `× 不正解（正解は「${correctChoice.text}」）`;
+      feedbackNoteEl.textContent = currentQuiz.note;
+      feedbackBox.classList.toggle("is-wrong", !isCorrect);
+
+      nextBtn.textContent =
+        currentIndex === roundQuizzes.length - 1 ? "結果を見る" : "次の問題へ";
+
+      // 次の描画フレームでis-openを付与し、高さ0から滑らかに展開させる
+      revealWrap.setAttribute("aria-hidden", "false");
+      requestAnimationFrame(() => {
+        revealWrap.classList.add("is-open");
+      });
+    }
+
+    // 正解数に応じたコメントを返す
+    function getResultComment(finalScore, total) {
+      const rate = finalScore / total;
+      if (finalScore === total) return "全問正解！日本の雑学マスターです。";
+      if (rate >= 0.8) return "あと少しで満点！とてもよく知っていますね。";
+      if (rate >= 0.4) return "なかなかの好成績！次は満点を目指してみましょう。";
+      return "今回はウォーミングアップ。解説を思い出してもう一度挑戦！";
+    }
+
+    // 最終結果画面を表示する
+    function showResult() {
+      quizScreen.classList.add("is-hidden");
+      resultScreen.classList.remove("is-hidden");
+
+      resultScoreEl.textContent = `${roundQuizzes.length}問中 ${score}問正解`;
+      resultCommentEl.textContent = getResultComment(score, roundQuizzes.length);
+
+      resultSummaryEl.innerHTML = "";
+      answerLogs.forEach((log, idx) => {
+        const li = document.createElement("li");
+        li.className = "summary-item";
+
+        const markSpan = document.createElement("span");
+        markSpan.className = "summary-mark";
+        markSpan.textContent = log.isCorrect ? "○" : "×";
+
+        const textSpan = document.createElement("span");
+        textSpan.textContent = `Q${idx + 1}. 答え: ${log.correctAnswer}`;
+
+        li.append(markSpan, textSpan);
+        resultSummaryEl.appendChild(li);
+      });
+    }
+
+    // 新しいラウンドを開始する
+    function startQuiz() {
+      roundQuizzes = buildRoundQuizzes();
+      currentIndex = 0;
+      score = 0;
+      answerLogs = [];
+      resultScreen.classList.add("is-hidden");
+      quizScreen.classList.remove("is-hidden");
+      renderQuestion();
+    }
+
+    // 次の問題へ進む、または結果画面へ遷移
+    nextBtn.addEventListener("click", () => {
+      if (currentIndex < roundQuizzes.length - 1) {
+        currentIndex += 1;
+        renderQuestion();
+      } else {
+        showResult();
+      }
+    });
+
+    // 再挑戦ボタンで新たにランダム出題して開始
+    retryBtn.addEventListener("click", startQuiz);
+
+    // 初回スタート
+    startQuiz();
+  </script>
+</body>
+</html>
