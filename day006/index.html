@@ -1,0 +1,690 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Canvasお絵かき</title>
+  <style>
+    /* UIに使用する色は白と黒の2色のみに限定 */
+    :root {
+      --color-bg: #ffffff;
+      --color-main: #222222;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: "Hiragino Kaku Gothic ProN", "Yu Gothic", Meiryo, sans-serif;
+      background-color: var(--color-bg);
+      color: var(--color-main);
+      min-height: 100vh;
+      min-height: 100dvh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 20px 14px;
+    }
+
+    /* メインカード */
+    .container {
+      width: 100%;
+      max-width: 640px;
+      margin: auto 0;
+      padding: 22px 18px;
+      border: 2px solid var(--color-main);
+      border-radius: 16px;
+      background-color: var(--color-bg);
+    }
+
+    h1 {
+      font-size: 1.3rem;
+      letter-spacing: 0.12em;
+      text-align: center;
+      padding-bottom: 12px;
+      margin-bottom: 16px;
+      border-bottom: 1px solid var(--color-main);
+    }
+
+    /* お絵かきエリア（スマホでのスクロール誤作動を防ぐ） */
+    .canvas-wrap {
+      width: 100%;
+      border: 2px solid var(--color-main);
+      border-radius: 10px;
+      overflow: hidden;
+      background-color: var(--color-bg);
+      margin-bottom: 14px;
+    }
+
+    #draw-canvas {
+      display: block;
+      width: 100%;
+      height: auto;
+      aspect-ratio: 4 / 3;
+      cursor: crosshair;
+      touch-action: none;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    /* ツール設定エリア */
+    .toolbar {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      padding: 14px;
+      border: 1.5px solid var(--color-main);
+      border-radius: 10px;
+      margin-bottom: 14px;
+    }
+
+    .toolbar-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .toolbar-row + .toolbar-row {
+      padding-top: 12px;
+      border-top: 1px dashed var(--color-main);
+    }
+
+    .tool-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .tool-label {
+      font-size: 0.85rem;
+      font-weight: bold;
+      white-space: nowrap;
+    }
+
+    /* ペン・消しゴム・スタンプの共通切り替えボタン */
+    .mode-btn {
+      padding: 7px 12px;
+      font-size: 0.85rem;
+      font-weight: bold;
+      color: var(--color-main);
+      background-color: var(--color-bg);
+      border: 2px solid var(--color-main);
+      border-radius: 8px;
+      cursor: pointer;
+      transition: background-color 0.15s ease, color 0.15s ease, transform 0.1s ease;
+    }
+
+    .mode-btn:hover {
+      color: var(--color-bg);
+      background-color: var(--color-main);
+    }
+
+    .mode-btn.is-active {
+      color: var(--color-bg);
+      background-color: var(--color-main);
+    }
+
+    .mode-btn:active {
+      transform: scale(0.96);
+    }
+
+    /* ペン色選択ボタン（3色） */
+    .color-palette {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .color-btn {
+      width: 30px;
+      height: 30px;
+      border-radius: 50%;
+      border: 2px solid var(--color-main);
+      cursor: pointer;
+      transition: transform 0.15s ease;
+    }
+
+    .color-btn:hover {
+      transform: scale(1.08);
+    }
+
+    /* 選択中の色は二重枠で明示 */
+    .color-btn.is-active {
+      outline: 2px solid var(--color-main);
+      outline-offset: 3px;
+    }
+
+    /* スタンプ選択ボタン */
+    .stamp-palette {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .stamp-btn {
+      width: 38px;
+      height: 36px;
+      padding: 0;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.1rem;
+      line-height: 1;
+    }
+
+    /* ペンの太さ調整と実寸大見本エリア */
+    .size-group {
+      flex: 1;
+      width: 100%;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    /* OS既定の青色を避け、2色のみで表現するカスタムスライダー */
+    .size-slider {
+      appearance: none;
+      -webkit-appearance: none;
+      flex: 1;
+      min-width: 100px;
+      height: 6px;
+      background-color: var(--color-main);
+      border-radius: 999px;
+      cursor: pointer;
+    }
+
+    .size-slider::-webkit-slider-thumb {
+      appearance: none;
+      -webkit-appearance: none;
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      background-color: var(--color-bg);
+      border: 2.5px solid var(--color-main);
+      cursor: pointer;
+    }
+
+    .size-slider::-moz-range-thumb {
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      background-color: var(--color-bg);
+      border: 2.5px solid var(--color-main);
+      cursor: pointer;
+    }
+
+    /* 太さの実寸大見本を収める枠（最大40pxが収まる46px四方） */
+    .size-preview-box {
+      width: 46px;
+      height: 46px;
+      border: 1.5px solid var(--color-main);
+      border-radius: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      background-color: var(--color-bg);
+    }
+
+    /* スライダーの値（px）そのままの直径で変化する見本ドット */
+    .size-preview-dot {
+      border-radius: 50%;
+      background-color: var(--color-main);
+      transition: width 0.08s ease, height 0.08s ease;
+    }
+
+    /* 消しゴム選択時は白塗り＋破線枠で見本サイズを分かりやすく表示 */
+    .size-preview-dot.is-eraser {
+      background-color: var(--color-bg);
+      border: 1.5px dashed var(--color-main);
+    }
+
+    .size-value {
+      font-size: 0.85rem;
+      font-weight: bold;
+      min-width: 3.4em;
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* 全消し・保存ボタン */
+    .actions {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .btn {
+      padding: 13px 12px;
+      font-size: 0.95rem;
+      font-weight: bold;
+      letter-spacing: 0.06em;
+      color: var(--color-main);
+      background-color: var(--color-bg);
+      border: 2px solid var(--color-main);
+      border-radius: 10px;
+      cursor: pointer;
+      transition: background-color 0.15s ease, color 0.15s ease, transform 0.1s ease;
+    }
+
+    .btn-primary {
+      color: var(--color-bg);
+      background-color: var(--color-main);
+    }
+
+    .btn:hover {
+      color: var(--color-bg);
+      background-color: var(--color-main);
+    }
+
+    .btn-primary:hover {
+      color: var(--color-main);
+      background-color: var(--color-bg);
+    }
+
+    .btn:active {
+      transform: scale(0.98);
+    }
+
+    /* スマホ幅での余白調整 */
+    @media (max-width: 480px) {
+      .container {
+        padding: 18px 12px;
+      }
+
+      .toolbar {
+        padding: 12px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="container">
+    <h1>Canvasお絵かき</h1>
+
+    <!-- 内部解像度を固定し、画面リサイズでも描いた絵が消えないようにする -->
+    <div class="canvas-wrap">
+      <canvas id="draw-canvas" width="960" height="720" aria-label="お絵かきキャンバス"></canvas>
+    </div>
+
+    <div class="toolbar">
+      <!-- 1行目：ツール（ペン・消しゴム）と色選択 -->
+      <div class="toolbar-row">
+        <div class="tool-group" role="group" aria-label="描画ツールを選択">
+          <span class="tool-label">ツール</span>
+          <button id="pen-btn" class="mode-btn is-active" type="button" aria-pressed="true">ペン</button>
+          <button id="eraser-btn" class="mode-btn" type="button" aria-pressed="false">消しゴム</button>
+        </div>
+
+        <div class="tool-group">
+          <span class="tool-label">色</span>
+          <div class="color-palette" role="group" aria-label="ペンの色を選択">
+            <button
+              class="color-btn is-active"
+              type="button"
+              data-color="#222222"
+              style="background-color: #222222;"
+              aria-label="黒"
+              aria-pressed="true"
+            ></button>
+            <button
+              class="color-btn"
+              type="button"
+              data-color="#e63946"
+              style="background-color: #e63946;"
+              aria-label="赤"
+              aria-pressed="false"
+            ></button>
+            <button
+              class="color-btn"
+              type="button"
+              data-color="#1d63dc"
+              style="background-color: #1d63dc;"
+              aria-label="青"
+              aria-pressed="false"
+            ></button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 2行目：スタンプ選択（♥・★・○・△・□） -->
+      <div class="toolbar-row">
+        <div class="tool-group">
+          <span class="tool-label">スタンプ</span>
+          <div class="stamp-palette" role="group" aria-label="スタンプを選択">
+            <button class="mode-btn stamp-btn" type="button" data-stamp="heart" aria-label="ハートスタンプ" aria-pressed="false">♥</button>
+            <button class="mode-btn stamp-btn" type="button" data-stamp="star" aria-label="星スタンプ" aria-pressed="false">★</button>
+            <button class="mode-btn stamp-btn" type="button" data-stamp="circle" aria-label="丸スタンプ" aria-pressed="false">○</button>
+            <button class="mode-btn stamp-btn" type="button" data-stamp="triangle" aria-label="三角スタンプ" aria-pressed="false">△</button>
+            <button class="mode-btn stamp-btn" type="button" data-stamp="square" aria-label="四角スタンプ" aria-pressed="false">□</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 3行目：太さスライダーと実寸大見本 -->
+      <div class="toolbar-row">
+        <div class="size-group">
+          <label class="tool-label" for="size-slider">太さ</label>
+          <input
+            id="size-slider"
+            class="size-slider"
+            type="range"
+            min="2"
+            max="40"
+            value="8"
+          >
+          <div class="size-preview-box" aria-hidden="true">
+            <span id="size-preview-dot" class="size-preview-dot"></span>
+          </div>
+          <span id="size-value" class="size-value">8px</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="actions">
+      <button id="clear-btn" class="btn" type="button">全消し</button>
+      <button id="save-btn" class="btn btn-primary" type="button">PNGで保存</button>
+    </div>
+  </main>
+
+  <script>
+    // DOM要素の取得
+    const canvas = document.getElementById("draw-canvas");
+    const ctx = canvas.getContext("2d");
+    const penBtn = document.getElementById("pen-btn");
+    const eraserBtn = document.getElementById("eraser-btn");
+    const colorButtons = document.querySelectorAll(".color-btn");
+    const stampButtons = document.querySelectorAll(".stamp-btn");
+    const sizeSlider = document.getElementById("size-slider");
+    const sizePreviewDot = document.getElementById("size-preview-dot");
+    const sizeValueEl = document.getElementById("size-value");
+    const clearBtn = document.getElementById("clear-btn");
+    const saveBtn = document.getElementById("save-btn");
+
+    // 描画モード（"pen" / "eraser" / "stamp"）と設定値
+    let currentMode = "pen";
+    let currentColor = "#222222";
+    let currentStamp = null;
+    let currentSize = Number(sizeSlider.value); // 画面上の実寸（CSSピクセル）
+    let isDrawing = false;
+    let activePointerId = null;
+    let lastPoint = null;
+
+    // キャンバスを白背景で初期化（PNG保存時に背景が透過して黒くなるのを防ぐ）
+    function fillCanvasWhite() {
+      ctx.save();
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.restore();
+    }
+
+    // 画面上の座標と拡大率を取得し、Canvas内部座標へ変換する
+    function getCanvasMetrics(event) {
+      const rect = canvas.getBoundingClientRect();
+      const scaleX = canvas.width / rect.width;
+      const scaleY = canvas.height / rect.height;
+      return {
+        x: (event.clientX - rect.left) * scaleX,
+        y: (event.clientY - rect.top) * scaleY,
+        scale: scaleX
+      };
+    }
+
+    // 画面上の太さ見本を現在のスライダー値（実寸大）と色・モードに合わせて更新
+    function updateSizePreview() {
+      sizeValueEl.textContent = `${currentSize}px`;
+      sizePreviewDot.style.width = `${currentSize}px`;
+      sizePreviewDot.style.height = `${currentSize}px`;
+
+      if (currentMode === "eraser") {
+        sizePreviewDot.classList.add("is-eraser");
+        sizePreviewDot.style.backgroundColor = "";
+      } else {
+        sizePreviewDot.classList.remove("is-eraser");
+        sizePreviewDot.style.backgroundColor = currentColor;
+      }
+    }
+
+    // ツールボタン（ペン・消しゴム・スタンプ）の選択表示を更新
+    function updateToolButtons() {
+      const isPen = currentMode === "pen";
+      const isEraser = currentMode === "eraser";
+
+      penBtn.classList.toggle("is-active", isPen);
+      penBtn.setAttribute("aria-pressed", String(isPen));
+
+      eraserBtn.classList.toggle("is-active", isEraser);
+      eraserBtn.setAttribute("aria-pressed", String(isEraser));
+
+      stampButtons.forEach((btn) => {
+        const isSelected = currentMode === "stamp" && btn.dataset.stamp === currentStamp;
+        btn.classList.toggle("is-active", isSelected);
+        btn.setAttribute("aria-pressed", String(isSelected));
+      });
+
+      // スタンプ選択時はポインタカーソルにして押しやすくする
+      canvas.style.cursor = currentMode === "stamp" ? "pointer" : "crosshair";
+      updateSizePreview();
+    }
+
+    // 現在の描画色を取得（消しゴム時は背景と同じ白）
+    function getActiveStrokeColor() {
+      return currentMode === "eraser" ? "#ffffff" : currentColor;
+    }
+
+    // 指定座標にスタンプを描画する（太さスライダーに応じて大きさも変化）
+    function drawStamp(stampType, cx, cy, scale) {
+      // 画面上の見やすいサイズを算出し、Canvas内部スケールへ変換
+      const radius = Math.max(14, currentSize * 1.5) * scale;
+      const outlineWidth = Math.max(2.5 * scale, radius * 0.16);
+
+      ctx.save();
+      ctx.fillStyle = currentColor;
+      ctx.strokeStyle = currentColor;
+      ctx.lineWidth = outlineWidth;
+      ctx.lineJoin = "round";
+      ctx.lineCap = "round";
+
+      if (stampType === "heart") {
+        // ベジェ曲線で左右対称のハートを描画
+        ctx.beginPath();
+        ctx.moveTo(cx, cy - radius * 0.25);
+        ctx.bezierCurveTo(
+          cx + radius * 0.5, cy - radius * 1.1,
+          cx + radius * 1.3, cy - radius * 0.1,
+          cx, cy + radius * 0.9
+        );
+        ctx.bezierCurveTo(
+          cx - radius * 1.3, cy - radius * 0.1,
+          cx - radius * 0.5, cy - radius * 1.1,
+          cx, cy - radius * 0.25
+        );
+        ctx.closePath();
+        ctx.fill();
+      } else if (stampType === "star") {
+        // 外側・内側の頂点を交互に結んで五芒星を描画
+        ctx.beginPath();
+        for (let i = 0; i < 10; i += 1) {
+          const r = i % 2 === 0 ? radius : radius * 0.42;
+          const angle = -Math.PI / 2 + (i * Math.PI) / 5;
+          const x = cx + Math.cos(angle) * r;
+          const y = cy + Math.sin(angle) * r;
+          if (i === 0) {
+            ctx.moveTo(x, y);
+          } else {
+            ctx.lineTo(x, y);
+          }
+        }
+        ctx.closePath();
+        ctx.fill();
+      } else if (stampType === "circle") {
+        // 〇（輪郭線）を描画
+        ctx.beginPath();
+        ctx.arc(cx, cy, radius * 0.85, 0, Math.PI * 2);
+        ctx.stroke();
+      } else if (stampType === "triangle") {
+        // △（正三角形の輪郭線）を描画
+        const triY = cy + radius * 0.12;
+        const triR = radius * 0.95;
+        ctx.beginPath();
+        for (let i = 0; i < 3; i += 1) {
+          const angle = -Math.PI / 2 + (i * Math.PI * 2) / 3;
+          const x = cx + Math.cos(angle) * triR;
+          const y = triY + Math.sin(angle) * triR;
+          if (i === 0) {
+            ctx.moveTo(x, y);
+          } else {
+            ctx.lineTo(x, y);
+          }
+        }
+        ctx.closePath();
+        ctx.stroke();
+      } else if (stampType === "square") {
+        // □（正方形の輪郭線）を描画
+        const side = radius * 1.55;
+        ctx.strokeRect(cx - side / 2, cy - side / 2, side, side);
+      }
+
+      ctx.restore();
+    }
+
+    // 描画開始（スタンプモード時はタップ位置に1回押して終了）
+    function handlePointerDown(event) {
+      if (event.pointerType === "mouse" && event.button !== 0) return;
+      if (isDrawing) return;
+
+      const metrics = getCanvasMetrics(event);
+
+      if (currentMode === "stamp" && currentStamp) {
+        drawStamp(currentStamp, metrics.x, metrics.y, metrics.scale);
+        return;
+      }
+
+      isDrawing = true;
+      activePointerId = event.pointerId;
+      lastPoint = { x: metrics.x, y: metrics.y };
+
+      try {
+        canvas.setPointerCapture(event.pointerId);
+      } catch (e) {}
+
+      // 見本と同じ画面上の実寸になるようCanvas倍率を掛けて点を描画
+      const scaledSize = currentSize * metrics.scale;
+      ctx.beginPath();
+      ctx.arc(lastPoint.x, lastPoint.y, scaledSize / 2, 0, Math.PI * 2);
+      ctx.fillStyle = getActiveStrokeColor();
+      ctx.fill();
+    }
+
+    // ポインタ移動中に前の座標から現在の座標まで滑らかな線を引く
+    function handlePointerMove(event) {
+      if (!isDrawing || event.pointerId !== activePointerId) return;
+
+      const metrics = getCanvasMetrics(event);
+      const scaledSize = currentSize * metrics.scale;
+
+      ctx.beginPath();
+      ctx.moveTo(lastPoint.x, lastPoint.y);
+      ctx.lineTo(metrics.x, metrics.y);
+      ctx.strokeStyle = getActiveStrokeColor();
+      ctx.lineWidth = scaledSize;
+      ctx.lineCap = "round";
+      ctx.lineJoin = "round";
+      ctx.stroke();
+
+      lastPoint = { x: metrics.x, y: metrics.y };
+    }
+
+    // 描画終了
+    function handlePointerUp(event) {
+      if (!isDrawing || event.pointerId !== activePointerId) return;
+      isDrawing = false;
+      activePointerId = null;
+      lastPoint = null;
+    }
+
+    // ペン・消しゴムの切り替え
+    penBtn.addEventListener("click", () => {
+      currentMode = "pen";
+      currentStamp = null;
+      updateToolButtons();
+    });
+
+    eraserBtn.addEventListener("click", () => {
+      currentMode = "eraser";
+      currentStamp = null;
+      updateToolButtons();
+    });
+
+    // ペンの色切り替え（消しゴム中に色を選んだ場合は自動でペンへ戻す）
+    colorButtons.forEach((btn) => {
+      btn.addEventListener("click", () => {
+        currentColor = btn.dataset.color;
+        colorButtons.forEach((b) => {
+          const isSelected = b === btn;
+          b.classList.toggle("is-active", isSelected);
+          b.setAttribute("aria-pressed", String(isSelected));
+        });
+
+        if (currentMode === "eraser") {
+          currentMode = "pen";
+        }
+        updateToolButtons();
+      });
+    });
+
+    // スタンプの切り替え（選択中の同じスタンプをもう一度押すとペンへ戻る）
+    stampButtons.forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const selectedStamp = btn.dataset.stamp;
+        if (currentMode === "stamp" && currentStamp === selectedStamp) {
+          currentMode = "pen";
+          currentStamp = null;
+        } else {
+          currentMode = "stamp";
+          currentStamp = selectedStamp;
+        }
+        updateToolButtons();
+      });
+    });
+
+    // 太さスライダー変更時に見本サイズを即時反映
+    sizeSlider.addEventListener("input", () => {
+      currentSize = Number(sizeSlider.value);
+      updateSizePreview();
+    });
+
+    // 全消しボタン
+    clearBtn.addEventListener("click", fillCanvasWhite);
+
+    // PNG画像としてダウンロード保存する処理
+    saveBtn.addEventListener("click", () => {
+      const now = new Date();
+      const pad = (n) => String(n).padStart(2, "0");
+      const timestamp = `${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}_${pad(now.getHours())}${pad(now.getMinutes())}${pad(now.getSeconds())}`;
+
+      const link = document.createElement("a");
+      link.href = canvas.toDataURL("image/png");
+      link.download = `oekaki_${timestamp}.png`;
+      link.click();
+    });
+
+    // ポインタイベント登録（マウス・タッチ・スタイラス共通）
+    canvas.addEventListener("pointerdown", handlePointerDown);
+    canvas.addEventListener("pointermove", handlePointerMove);
+    canvas.addEventListener("pointerup", handlePointerUp);
+    canvas.addEventListener("pointercancel", handlePointerUp);
+
+    // 初期化
+    fillCanvasWhite();
+    updateToolButtons();
+  </script>
+</body>
+</html>
