@@ -1,0 +1,1101 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>GB風もぐら叩き</title>
+  <style>
+    /* ゲームボーイ本体（外装）用のグレー系カラーと電源ランプ色 */
+    :root {
+      --gb-body: #d6d6ce;
+      --gb-body-shade: #b9b9b0;
+      --gb-bezel: #595d64;
+      --gb-bezel-dark: #43464c;
+      --gb-text: #45484f;
+      --gb-btn: #6f737a;
+      --gb-btn-dark: #4c4f55;
+      --gb-led-on: #e53935;
+      --gb-led-off: #5a2b2b;
+      --page-bg: #26292e;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: "Courier New", Consolas, "MS Gothic", monospace;
+      background-color: var(--page-bg);
+      color: var(--gb-text);
+      min-height: 100vh;
+      min-height: 100dvh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 12px 6px;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    /* ゲームボーイ本体フレーム */
+    .gb-shell {
+      background-color: var(--gb-body);
+      border: 3px solid var(--gb-body-shade);
+      border-radius: 16px 16px 46px 16px;
+      padding: 14px 14px 20px;
+      box-shadow: 0 14px 32px rgba(0, 0, 0, 0.45), inset 0 2px 0 rgba(255, 255, 255, 0.5);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      max-width: 100%;
+    }
+
+    /* 本体上部の溝デザイン */
+    .gb-top-bar {
+      width: 100%;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.65rem;
+      letter-spacing: 0.12em;
+      color: #6a6d73;
+      padding-bottom: 8px;
+      margin-bottom: 10px;
+      border-bottom: 2px solid var(--gb-body-shade);
+    }
+
+    /* 濃いグレーの液晶ベゼル */
+    .gb-bezel {
+      background-color: var(--gb-bezel);
+      border: 2px solid var(--gb-bezel-dark);
+      border-radius: 10px 10px 28px 10px;
+      padding: 10px 14px 12px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.35);
+    }
+
+    /* ベゼル上部の装飾ライン */
+    .bezel-header {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      margin-bottom: 8px;
+      font-size: 0.58rem;
+      letter-spacing: 0.08em;
+      color: #cfd3da;
+      white-space: nowrap;
+    }
+
+    .bezel-line {
+      flex: 1;
+      height: 4px;
+      border-top: 1px solid #9da3ad;
+      border-bottom: 1px solid #7f858f;
+    }
+
+    /* 電源ランプとCanvasを並べる領域 */
+    .screen-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    /* 赤い電源ランプ（BATTERY） */
+    .power-unit {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+      width: 24px;
+      flex-shrink: 0;
+    }
+
+    .power-led {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background-color: var(--gb-led-on);
+      border: 1px solid #351616;
+      box-shadow: 0 0 6px var(--gb-led-on);
+    }
+
+    .power-label {
+      font-size: 0.45rem;
+      letter-spacing: 0.04em;
+      color: #cfd3da;
+    }
+
+    /* 160x144 Canvasを収める液晶枠 */
+    .screen-frame {
+      border: 3px solid #2b2e33;
+      background-color: #9bbc0f;
+      line-height: 0;
+      box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.4);
+    }
+
+    /* 整数倍に拡大してもドットをくっきり保つ */
+    #game-canvas {
+      display: block;
+      image-rendering: pixelated;
+      image-rendering: crisp-edges;
+      cursor: pointer;
+      touch-action: none;
+    }
+
+    /* 液晶下のブランド風テキスト */
+    .gb-brand {
+      width: 100%;
+      margin-top: 10px;
+      padding: 0 4px;
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      font-size: 0.8rem;
+      font-weight: bold;
+      letter-spacing: 0.14em;
+      color: var(--gb-text);
+    }
+
+    .gb-brand-sub {
+      font-size: 0.62rem;
+      letter-spacing: 0.08em;
+      opacity: 0.8;
+    }
+
+    /* 本体下部の操作パネル（十字キー風装飾＋操作ボタン） */
+    .gb-controls {
+      width: 100%;
+      margin-top: 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 0 4px;
+    }
+
+    /* 雰囲気を高める十字キー装飾 */
+    .dpad {
+      position: relative;
+      width: 54px;
+      height: 54px;
+      flex-shrink: 0;
+    }
+
+    .dpad-bar {
+      position: absolute;
+      background-color: #3d4045;
+      border-radius: 3px;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.2), 0 2px 0 rgba(0, 0, 0, 0.25);
+    }
+
+    .dpad-v {
+      width: 18px;
+      height: 54px;
+      left: 18px;
+      top: 0;
+    }
+
+    .dpad-h {
+      width: 54px;
+      height: 18px;
+      left: 0;
+      top: 18px;
+    }
+
+    .dpad-center {
+      position: absolute;
+      width: 10px;
+      height: 10px;
+      left: 22px;
+      top: 22px;
+      border-radius: 50%;
+      background-color: #2f3237;
+    }
+
+    /* 音ON/OFF・スタート/リトライボタン */
+    .action-buttons {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+    }
+
+    .gb-btn {
+      font-family: inherit;
+      font-size: 0.78rem;
+      font-weight: bold;
+      letter-spacing: 0.08em;
+      color: #f4f4ef;
+      background-color: var(--gb-btn);
+      border: 2px solid var(--gb-btn-dark);
+      border-radius: 999px;
+      padding: 9px 14px;
+      cursor: pointer;
+      box-shadow: 0 3px 0 var(--gb-btn-dark);
+      transition: transform 0.08s, box-shadow 0.08s;
+      white-space: nowrap;
+    }
+
+    .gb-btn:active {
+      transform: translateY(2px);
+      box-shadow: 0 1px 0 var(--gb-btn-dark);
+    }
+
+    .gb-btn.is-off {
+      background-color: #93979e;
+      color: #ecece6;
+    }
+
+    /* スピーカー穴風のスリット装飾 */
+    .speaker-grill {
+      width: 100%;
+      margin-top: 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 0 6px;
+    }
+
+    .hint-text {
+      font-size: 0.68rem;
+      color: #5d6066;
+    }
+
+    .grill-slots {
+      display: flex;
+      gap: 5px;
+      transform: rotate(-24deg);
+    }
+
+    .grill-slot {
+      width: 4px;
+      height: 18px;
+      border-radius: 999px;
+      background-color: #9d9e96;
+      box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.35);
+    }
+
+    /* スマホ幅でも2倍表示（320x288）を極力収めるための余白調整 */
+    @media (max-width: 460px) {
+      body {
+        padding: 6px 4px;
+      }
+
+      .gb-shell {
+        padding: 10px 8px 16px;
+        border-radius: 14px 14px 36px 14px;
+      }
+
+      .gb-bezel {
+        padding: 8px 8px 10px;
+      }
+
+      .screen-row {
+        flex-direction: column;
+        gap: 6px;
+      }
+
+      .power-unit {
+        width: 100%;
+        flex-direction: row;
+        justify-content: flex-start;
+        gap: 5px;
+      }
+
+      .dpad {
+        width: 44px;
+        height: 44px;
+      }
+
+      .dpad-v {
+        width: 14px;
+        height: 44px;
+        left: 15px;
+      }
+
+      .dpad-h {
+        width: 44px;
+        height: 14px;
+        top: 15px;
+      }
+
+      .dpad-center {
+        width: 8px;
+        height: 8px;
+        left: 18px;
+        top: 18px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="gb-shell" aria-label="ゲームボーイ風もぐら叩き">
+    <div class="gb-top-bar">
+      <span>◀ OFF・ON ▶</span>
+      <span>DAY 007</span>
+    </div>
+
+    <div class="gb-bezel">
+      <div class="bezel-header" aria-hidden="true">
+        <span class="bezel-line"></span>
+        <span>DOT MATRIX WITH STEREO SOUND</span>
+        <span class="bezel-line"></span>
+      </div>
+
+      <div class="screen-row">
+        <div class="power-unit" aria-hidden="true">
+          <span class="power-led"></span>
+          <span class="power-label">BATT</span>
+        </div>
+
+        <!-- 内部解像度はゲームボーイ実機と同じ160x144に固定 -->
+        <div class="screen-frame">
+          <canvas
+            id="game-canvas"
+            width="160"
+            height="144"
+            aria-label="もぐら叩きゲーム画面"
+          ></canvas>
+        </div>
+      </div>
+    </div>
+
+    <div class="gb-brand">
+      <span>MOGURA BOY</span>
+      <span class="gb-brand-sub">160x144 4-COLOR</span>
+    </div>
+
+    <div class="gb-controls">
+      <div class="dpad" aria-hidden="true">
+        <div class="dpad-bar dpad-v"></div>
+        <div class="dpad-bar dpad-h"></div>
+        <div class="dpad-center"></div>
+      </div>
+
+      <div class="action-buttons">
+        <button id="sound-btn" class="gb-btn" type="button" aria-pressed="true">SOUND: ON</button>
+        <button id="start-btn" class="gb-btn" type="button">START</button>
+      </div>
+    </div>
+
+    <div class="speaker-grill">
+      <span class="hint-text">TAP MOLE TO HIT!</span>
+      <div class="grill-slots" aria-hidden="true">
+        <span class="grill-slot"></span>
+        <span class="grill-slot"></span>
+        <span class="grill-slot"></span>
+        <span class="grill-slot"></span>
+        <span class="grill-slot"></span>
+      </div>
+    </div>
+  </main>
+
+  <script>
+    // ==============================
+    // 基本定数（解像度・ゲームボーイ4色パレット）
+    // ==============================
+    const SCREEN_W = 160;
+    const SCREEN_H = 144;
+    const GAME_DURATION = 30;
+    const HIGH_SCORE_KEY = "day007_gb_mole_highscore";
+
+    // ゲーム画面内はこの4色のみを使用
+    const GB = {
+      LIGHTEST: "#9bbc0f", // 0: 一番明るい緑（背景）
+      LIGHT:    "#8bac0f", // 1: やや明るい緑（草・ハイライト）
+      DARK:     "#306230", // 2: 暗い緑（もぐら・枠）
+      DARKEST:  "#0f380f"  // 3: 最も暗い緑（文字・輪郭・穴の奥）
+    };
+
+    const PALETTE_MAP = {
+      "0": GB.LIGHTEST,
+      "1": GB.LIGHT,
+      "2": GB.DARK,
+      "3": GB.DARKEST
+    };
+
+    // ==============================
+    // 3x5 ドットフォント定義（にじみのないGB文字描画用）
+    // ==============================
+    const FONT_3X5 = {
+      "0": ["111", "101", "101", "101", "111"],
+      "1": ["010", "110", "010", "010", "111"],
+      "2": ["111", "001", "111", "100", "111"],
+      "3": ["111", "001", "111", "001", "111"],
+      "4": ["101", "101", "111", "001", "001"],
+      "5": ["111", "100", "111", "001", "111"],
+      "6": ["111", "100", "111", "101", "111"],
+      "7": ["111", "001", "001", "010", "010"],
+      "8": ["111", "101", "111", "101", "111"],
+      "9": ["111", "101", "111", "001", "111"],
+      "A": ["010", "101", "111", "101", "101"],
+      "B": ["110", "101", "110", "101", "110"],
+      "C": ["011", "100", "100", "100", "011"],
+      "D": ["110", "101", "101", "101", "110"],
+      "E": ["111", "100", "110", "100", "111"],
+      "F": ["111", "100", "110", "100", "100"],
+      "G": ["011", "100", "101", "101", "011"],
+      "H": ["101", "101", "111", "101", "101"],
+      "I": ["111", "010", "010", "010", "111"],
+      "J": ["001", "001", "001", "101", "010"],
+      "K": ["101", "101", "110", "101", "101"],
+      "L": ["100", "100", "100", "100", "111"],
+      "M": ["101", "111", "111", "101", "101"],
+      "N": ["110", "101", "101", "101", "101"],
+      "O": ["010", "101", "101", "101", "010"],
+      "P": ["110", "101", "110", "100", "100"],
+      "Q": ["010", "101", "101", "111", "011"],
+      "R": ["110", "101", "110", "101", "101"],
+      "S": ["011", "100", "010", "001", "110"],
+      "T": ["111", "010", "010", "010", "010"],
+      "U": ["101", "101", "101", "101", "111"],
+      "V": ["101", "101", "101", "101", "010"],
+      "W": ["101", "101", "111", "111", "101"],
+      "X": ["101", "101", "010", "101", "101"],
+      "Y": ["101", "101", "010", "010", "010"],
+      "Z": ["111", "001", "010", "100", "111"],
+      "!": ["010", "010", "010", "000", "010"],
+      ":": ["000", "010", "000", "010", "000"],
+      "+": ["000", "010", "111", "010", "000"],
+      "-": ["000", "000", "111", "000", "000"],
+      "/": ["001", "001", "010", "100", "100"],
+      " ": ["000", "000", "000", "000", "000"]
+    };
+
+    // ==============================
+    // もぐらのドット絵スプライト（16x14ピクセル）
+    // ==============================
+    const MOLE_NORMAL = [
+      ".....333333.....",
+      "...3322222233...",
+      "..322222222223..",
+      ".32222222222223.",
+      ".32230222230223.",
+      ".32233211233223.",
+      ".32122133122123.",
+      ".32221111112223.",
+      "3322211001122233",
+      "3132221111222313",
+      ".33222222222233.",
+      "..322211112223..",
+      "..322111111223..",
+      "..322111111223.."
+    ];
+
+    const MOLE_HIT = [
+      "..3....33....3..",
+      ".303..3..3..303.",
+      "..3..333333..3..",
+      "...3322222233...",
+      "..322222222223..",
+      ".32323222232323.",
+      ".32232211223223.",
+      ".32323133132323.",
+      ".32221133112223.",
+      "3322211001122233",
+      "3132221111222313",
+      ".33222222222233.",
+      "..322111111223..",
+      "..322111111223.."
+    ];
+
+    // 3x3の穴の中心座標とタップ判定ボックス（160x144基準）
+    const HOLES = [];
+    const COL_X = [32, 80, 128];
+    const ROW_Y = [51, 91, 131];
+    for (let r = 0; r < 3; r += 1) {
+      for (let c = 0; c < 3; c += 1) {
+        HOLES.push({
+          cx: COL_X[c],
+          cy: ROW_Y[r],
+          hitBox: {
+            x: 8 + c * 48,
+            y: 20 + r * 40,
+            w: 48,
+            h: 40
+          },
+          state: "empty", // "empty" | "up" | "hit"
+          timer: 0,
+          duration: 0,
+          progress: 0 // 0（完全に隠れている）〜 1（完全に顔を出している）
+        });
+      }
+    }
+
+    // 結果画面内のドット風リトライボタン領域
+    const RETRY_RECT = { x: 42, y: 112, w: 76, h: 18 };
+
+    // DOM要素の取得
+    const canvas = document.getElementById("game-canvas");
+    const ctx = canvas.getContext("2d");
+    const soundBtn = document.getElementById("sound-btn");
+    const startBtn = document.getElementById("start-btn");
+
+    // ゲーム状態管理
+    let gameState = "title"; // "title" | "playing" | "result"
+    let score = 0;
+    let hits = 0;
+    let highScore = loadHighScore();
+    let timeLeft = GAME_DURATION;
+    let spawnCooldown = 0;
+    let resultGuardTimer = 0;
+    let blinkTimer = 0;
+    let lastTimestamp = 0;
+    let popups = [];
+
+    // 音声管理（Web Audio API・矩形波）
+    let soundEnabled = true;
+    let audioCtx = null;
+
+    // ハイスコアをlocalStorageから読み込む
+    function loadHighScore() {
+      try {
+        const saved = Number(localStorage.getItem(HIGH_SCORE_KEY));
+        return Number.isFinite(saved) && saved > 0 ? saved : 0;
+      } catch (e) {
+        return 0;
+      }
+    }
+
+    // ハイスコアを保存する
+    function saveHighScore(value) {
+      try {
+        localStorage.setItem(HIGH_SCORE_KEY, String(value));
+      } catch (e) {}
+    }
+
+    // 画面幅・高さに収まる最大の整数倍スケール（1x〜3x）でCanvasを拡大表示
+    function updateCanvasScale() {
+      const isNarrow = window.innerWidth <= 460;
+      const horizMargin = isNarrow ? 34 : 96;
+      const vertMargin = isNarrow ? 210 : 230;
+      const maxByWidth = Math.floor((window.innerWidth - horizMargin) / SCREEN_W);
+      const maxByHeight = Math.floor((window.innerHeight - vertMargin) / SCREEN_H);
+      const scale = Math.max(1, Math.min(3, maxByWidth, maxByHeight));
+
+      canvas.style.width = `${SCREEN_W * scale}px`;
+      canvas.style.height = `${SCREEN_H * scale}px`;
+    }
+
+    // ==============================
+    // Web Audio API（矩形波サウンド）
+    // ==============================
+    function ensureAudioContext() {
+      if (!soundEnabled) return null;
+      try {
+        if (!audioCtx) {
+          const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+          audioCtx = new AudioContextClass();
+        }
+        if (audioCtx.state === "suspended") {
+          audioCtx.resume();
+        }
+        return audioCtx;
+      } catch (e) {
+        return null;
+      }
+    }
+
+    // 指定した周波数と長さの矩形波ノートを予約再生する
+    function playSquareTone(freq, startOffset, duration, volume = 0.08) {
+      const ac = ensureAudioContext();
+      if (!ac) return;
+
+      const now = ac.currentTime + startOffset;
+      const osc = ac.createOscillator();
+      const gain = ac.createGain();
+
+      osc.type = "square";
+      osc.frequency.setValueAtTime(freq, now);
+
+      gain.gain.setValueAtTime(volume, now);
+      gain.gain.setValueAtTime(volume, now + Math.max(0.01, duration - 0.015));
+      gain.gain.linearRampToValueAtTime(0.0001, now + duration);
+
+      osc.connect(gain);
+      gain.connect(ac.destination);
+      osc.start(now);
+      osc.stop(now + duration + 0.01);
+    }
+
+    // 開始音（上昇アルペジオ）
+    function playStartSound() {
+      playSquareTone(523.25, 0.00, 0.07, 0.08); // C5
+      playSquareTone(659.25, 0.07, 0.07, 0.08); // E5
+      playSquareTone(783.99, 0.14, 0.07, 0.08); // G5
+      playSquareTone(1046.5, 0.21, 0.16, 0.09); // C6
+    }
+
+    // もぐらを叩いたときの音（打撃＋高音ピコン）
+    function playHitSound() {
+      playSquareTone(220, 0.00, 0.035, 0.1);
+      playSquareTone(880, 0.03, 0.05, 0.08);
+      playSquareTone(1174.66, 0.075, 0.07, 0.08);
+    }
+
+    // 終了音（タイムアップの下降フレーズ）
+    function playEndSound() {
+      playSquareTone(783.99, 0.00, 0.10, 0.09); // G5
+      playSquareTone(659.25, 0.11, 0.10, 0.09); // E5
+      playSquareTone(523.25, 0.22, 0.10, 0.09); // C5
+      playSquareTone(392.00, 0.33, 0.28, 0.09); // G4
+    }
+
+    // ==============================
+    // ドット絵描画ユーティリティ
+    // ==============================
+    function drawPixelText(text, x, y, color, scale = 1, align = "left") {
+      const upper = String(text).toUpperCase();
+      const charStep = 4 * scale;
+      const totalWidth = upper.length > 0 ? upper.length * charStep - scale : 0;
+
+      let startX = Math.round(x);
+      if (align === "center") {
+        startX = Math.round(x - totalWidth / 2);
+      } else if (align === "right") {
+        startX = Math.round(x - totalWidth);
+      }
+      const startY = Math.round(y);
+
+      ctx.fillStyle = color;
+      for (let i = 0; i < upper.length; i += 1) {
+        const glyph = FONT_3X5[upper[i]] || FONT_3X5[" "];
+        const gx = startX + i * charStep;
+        for (let row = 0; row < 5; row += 1) {
+          for (let col = 0; col < 3; col += 1) {
+            if (glyph[row][col] === "1") {
+              ctx.fillRect(gx + col * scale, startY + row * scale, scale, scale);
+            }
+          }
+        }
+      }
+    }
+
+    // 文字列配列で定義したドットスプライトを整数座標で描画
+    function drawSprite(sprite, x, y) {
+      const startX = Math.round(x);
+      const startY = Math.round(y);
+      for (let row = 0; row < sprite.length; row += 1) {
+        const line = sprite[row];
+        for (let col = 0; col < line.length; col += 1) {
+          const ch = line[col];
+          if (ch === ".") continue;
+          ctx.fillStyle = PALETTE_MAP[ch];
+          ctx.fillRect(startX + col, startY + row, 1, 1);
+        }
+      }
+    }
+
+    // 穴の奥側（もぐらの背後に来る部分）を描く
+    function drawHoleBack(cx, cy) {
+      // 外側の土盛り
+      ctx.fillStyle = GB.DARK;
+      ctx.fillRect(cx - 12, cy - 3, 24, 6);
+      ctx.fillRect(cx - 10, cy - 5, 20, 10);
+
+      // 穴の奥（最も暗い緑）
+      ctx.fillStyle = GB.DARKEST;
+      ctx.fillRect(cx - 10, cy - 2, 20, 4);
+      ctx.fillRect(cx - 8, cy - 4, 16, 8);
+    }
+
+    // 穴の手前側（もぐらの下部を隠す土のフチ）を描く
+    function drawHoleFront(cx, cy) {
+      ctx.fillStyle = GB.DARK;
+      ctx.fillRect(cx - 12, cy + 2, 24, 2);
+      ctx.fillRect(cx - 10, cy + 4, 20, 2);
+
+      // 土のハイライト（ドット調の立体感）
+      ctx.fillStyle = GB.LIGHT;
+      ctx.fillRect(cx - 9, cy + 3, 5, 1);
+      ctx.fillRect(cx + 3, cy + 3, 5, 1);
+      ctx.fillRect(cx - 6, cy + 5, 12, 1);
+    }
+
+    // 背景の芝生ドット模様を描く
+    function drawFieldBackground() {
+      ctx.fillStyle = GB.LIGHTEST;
+      ctx.fillRect(0, 0, SCREEN_W, SCREEN_H);
+
+      // フィールドに控えめな草ドットを散りばめる
+      ctx.fillStyle = GB.LIGHT;
+      const grassPoints = [
+        [10, 24], [54, 28], [102, 23], [148, 27],
+        [6, 66], [56, 69], [104, 64], [150, 70],
+        [12, 106], [53, 110], [103, 105], [147, 108],
+        [14, 138], [66, 139], [114, 138], [148, 139]
+      ];
+      grassPoints.forEach(([gx, gy]) => {
+        ctx.fillRect(gx, gy, 1, 2);
+        ctx.fillRect(gx + 2, gy + 1, 1, 1);
+      });
+    }
+
+    // 画面上部のスコア＆残り時間バーを描く
+    function drawHud() {
+      ctx.fillStyle = GB.LIGHTEST;
+      ctx.fillRect(0, 0, SCREEN_W, 17);
+
+      // 区切り線
+      ctx.fillStyle = GB.LIGHT;
+      ctx.fillRect(0, 15, SCREEN_W, 1);
+      ctx.fillStyle = GB.DARKEST;
+      ctx.fillRect(0, 16, SCREEN_W, 1);
+
+      // スコア表示
+      const scoreText = `SCORE ${String(score).padStart(3, "0")}`;
+      drawPixelText(scoreText, 6, 6, GB.DARKEST, 1, "left");
+
+      // 残り時間表示（残り5秒以下は点滅強調）
+      const remainSec = Math.ceil(Math.max(0, timeLeft));
+      const timeText = `TIME ${String(remainSec).padStart(2, "0")}`;
+      const isUrgent = gameState === "playing" && remainSec <= 5 && Math.floor(blinkTimer * 6) % 2 === 0;
+      if (isUrgent) {
+        ctx.fillStyle = GB.DARKEST;
+        ctx.fillRect(116, 4, 39, 9);
+        drawPixelText(timeText, 153, 6, GB.LIGHTEST, 1, "right");
+      } else {
+        drawPixelText(timeText, 153, 6, GB.DARKEST, 1, "right");
+      }
+    }
+
+    // 3x3の穴ともぐらを描画
+    function drawBoard() {
+      HOLES.forEach((hole) => {
+        drawHoleBack(hole.cx, hole.cy);
+
+        if (hole.state !== "empty") {
+          const sprite = hole.state === "hit" ? MOLE_HIT : MOLE_NORMAL;
+          const moleW = 16;
+          const moleH = 14;
+          const risePx = Math.round(hole.progress * 14);
+          const moleX = hole.cx - Math.floor(moleW / 2);
+          const moleY = hole.cy + 2 - risePx;
+
+          // 穴より上側だけ表示するようクリップし、穴から出入りする表現にする
+          ctx.save();
+          ctx.beginPath();
+          ctx.rect(hole.cx - 12, hole.cy - 22, 24, 24);
+          ctx.clip();
+          drawSprite(sprite, moleX, moleY);
+          ctx.restore();
+        }
+
+        drawHoleFront(hole.cx, hole.cy);
+      });
+
+      // 叩いたときの「+10」ポップアップを描画
+      popups.forEach((p) => {
+        drawPixelText(p.text, p.x, Math.round(p.y), GB.DARKEST, 1, "center");
+      });
+    }
+
+    // タイトル画面の描画
+    function drawTitleScreen() {
+      ctx.fillStyle = GB.LIGHTEST;
+      ctx.fillRect(0, 0, SCREEN_W, SCREEN_H);
+
+      // 外枠フレーム
+      ctx.fillStyle = GB.DARK;
+      ctx.fillRect(4, 4, SCREEN_W - 8, SCREEN_H - 8);
+      ctx.fillStyle = GB.LIGHTEST;
+      ctx.fillRect(6, 6, SCREEN_W - 12, SCREEN_H - 12);
+      ctx.fillStyle = GB.DARKEST;
+      ctx.fillRect(8, 8, SCREEN_W - 16, SCREEN_H - 16);
+      ctx.fillStyle = GB.LIGHTEST;
+      ctx.fillRect(9, 9, SCREEN_W - 18, SCREEN_H - 18);
+
+      // タイトルバナー
+      ctx.fillStyle = GB.DARKEST;
+      ctx.fillRect(16, 16, 128, 22);
+      drawPixelText("MOLE SMASH", SCREEN_W / 2, 22, GB.LIGHTEST, 2, "center");
+
+      // 中央のもぐらアイコン
+      drawHoleBack(SCREEN_W / 2, 74);
+      const bob = Math.floor(blinkTimer * 3) % 2 === 0 ? 0 : 1;
+      drawSprite(MOLE_NORMAL, SCREEN_W / 2 - 8, 60 + bob);
+      drawHoleFront(SCREEN_W / 2, 74);
+
+      // ハイスコアとルール表示
+      drawPixelText(`BEST SCORE: ${String(highScore).padStart(3, "0")}`, SCREEN_W / 2, 92, GB.DARK, 1, "center");
+      drawPixelText("TIME LIMIT 30 SEC", SCREEN_W / 2, 103, GB.DARK, 1, "center");
+
+      // 点滅する開始案内
+      if (Math.floor(blinkTimer * 2.5) % 2 === 0) {
+        ctx.fillStyle = GB.DARKEST;
+        ctx.fillRect(28, 115, 104, 15);
+        drawPixelText("TAP TO START!", SCREEN_W / 2, 120, GB.LIGHTEST, 1, "center");
+      }
+    }
+
+    // ランク判定（スコアに応じてS〜C）
+    function getRank(finalScore) {
+      if (finalScore >= 320) return "S";
+      if (finalScore >= 220) return "A";
+      if (finalScore >= 120) return "B";
+      return "C";
+    }
+
+    // タイムアップ時の結果画面を描画
+    function drawResultOverlay() {
+      // 結果ウィンドウ（GB4色のみで枠組み）
+      ctx.fillStyle = GB.DARKEST;
+      ctx.fillRect(14, 22, 132, 114);
+      ctx.fillStyle = GB.LIGHT;
+      ctx.fillRect(16, 24, 128, 110);
+      ctx.fillStyle = GB.LIGHTEST;
+      ctx.fillRect(18, 26, 124, 106);
+
+      // 見出し「TIME UP!」
+      ctx.fillStyle = GB.DARKEST;
+      ctx.fillRect(24, 32, 112, 18);
+      drawPixelText("TIME UP!", SCREEN_W / 2, 36, GB.LIGHTEST, 2, "center");
+
+      // スコア・ヒット数・ハイスコア・ランク
+      drawPixelText(`SCORE : ${String(score).padStart(3, "0")}`, 34, 58, GB.DARKEST, 1, "left");
+      drawPixelText(`HITS  : ${String(hits).padStart(2, "0")}`, 34, 70, GB.DARK, 1, "left");
+      drawPixelText(`BEST  : ${String(highScore).padStart(3, "0")}`, 34, 82, GB.DARK, 1, "left");
+      drawPixelText(`RANK  : ${getRank(score)}`, 34, 94, GB.DARKEST, 1, "left");
+
+      // 画面内リトライボタン
+      ctx.fillStyle = GB.DARKEST;
+      ctx.fillRect(RETRY_RECT.x, RETRY_RECT.y, RETRY_RECT.w, RETRY_RECT.h);
+      ctx.fillStyle = GB.DARK;
+      ctx.fillRect(RETRY_RECT.x + 1, RETRY_RECT.y + 1, RETRY_RECT.w - 2, RETRY_RECT.h - 2);
+      ctx.fillStyle = GB.DARKEST;
+      ctx.fillRect(RETRY_RECT.x + 2, RETRY_RECT.y + 2, RETRY_RECT.w - 4, RETRY_RECT.h - 4);
+      drawPixelText("RETRY", SCREEN_W / 2, RETRY_RECT.y + 6, GB.LIGHTEST, 1, "center");
+    }
+
+    // ==============================
+    // ゲーム進行ロジック
+    // ==============================
+    function resetHoles() {
+      HOLES.forEach((hole) => {
+        hole.state = "empty";
+        hole.timer = 0;
+        hole.duration = 0;
+        hole.progress = 0;
+      });
+    }
+
+    // ゲーム開始・リトライ
+    function startGame() {
+      ensureAudioContext();
+      gameState = "playing";
+      score = 0;
+      hits = 0;
+      timeLeft = GAME_DURATION;
+      spawnCooldown = 0.25;
+      resultGuardTimer = 0;
+      popups = [];
+      resetHoles();
+      startBtn.textContent = "RETRY";
+      playStartSound();
+    }
+
+    // 空いている穴からランダムにもぐらを1匹出現させる
+    function spawnMole() {
+      const emptyHoles = HOLES.filter((h) => h.state === "empty");
+      if (emptyHoles.length === 0) return;
+
+      // 残り時間が減るにつれて少しずつテンポアップする
+      const elapsedRatio = 1 - timeLeft / GAME_DURATION;
+      const maxActive = elapsedRatio > 0.5 ? 3 : 2;
+      const activeCount = HOLES.filter((h) => h.state === "up").length;
+      if (activeCount >= maxActive) return;
+
+      const target = emptyHoles[Math.floor(Math.random() * emptyHoles.length)];
+      target.state = "up";
+      target.timer = 0;
+      target.progress = 0;
+      const baseDuration = 1.25 - elapsedRatio * 0.4;
+      target.duration = baseDuration + Math.random() * 0.25;
+    }
+
+    // 毎フレームの状態更新
+    function update(dt) {
+      blinkTimer += dt;
+
+      if (gameState === "result") {
+        if (resultGuardTimer > 0) {
+          resultGuardTimer = Math.max(0, resultGuardTimer - dt);
+        }
+        return;
+      }
+
+      if (gameState !== "playing") return;
+
+      // 残り時間のカウントダウン
+      timeLeft -= dt;
+      if (timeLeft <= 0) {
+        timeLeft = 0;
+        gameState = "result";
+        resultGuardTimer = 0.45; // 終了直後の誤タップ防止
+        if (score > highScore) {
+          highScore = score;
+          saveHighScore(highScore);
+        }
+        playEndSound();
+        return;
+      }
+
+      // 一定間隔でもぐらを出現させる
+      spawnCooldown -= dt;
+      if (spawnCooldown <= 0) {
+        spawnMole();
+        const elapsedRatio = 1 - timeLeft / GAME_DURATION;
+        spawnCooldown = 0.62 - elapsedRatio * 0.24 + Math.random() * 0.14;
+      }
+
+      // 各穴のもぐらの出入り・ヒット演出を更新
+      HOLES.forEach((hole) => {
+        if (hole.state === "up") {
+          hole.timer += dt;
+          const riseTime = 0.12;
+          const sinkTime = 0.14;
+
+          if (hole.timer < riseTime) {
+            hole.progress = hole.timer / riseTime;
+          } else if (hole.timer < hole.duration - sinkTime) {
+            hole.progress = 1;
+          } else if (hole.timer < hole.duration) {
+            hole.progress = Math.max(0, (hole.duration - hole.timer) / sinkTime);
+          } else {
+            hole.state = "empty";
+            hole.progress = 0;
+          }
+        } else if (hole.state === "hit") {
+          hole.timer += dt;
+          hole.progress = Math.max(0.25, 1 - hole.timer * 2.2);
+          if (hole.timer >= 0.3) {
+            hole.state = "empty";
+            hole.progress = 0;
+          }
+        }
+      });
+
+      // 得点ポップアップの上昇・消滅処理
+      popups.forEach((p) => {
+        p.y -= 18 * dt;
+        p.timer -= dt;
+      });
+      popups = popups.filter((p) => p.timer > 0);
+    }
+
+    // 1フレーム分の描画処理
+    function render() {
+      if (gameState === "title") {
+        drawTitleScreen();
+        return;
+      }
+
+      drawFieldBackground();
+      drawBoard();
+      drawHud();
+
+      if (gameState === "result") {
+        drawResultOverlay();
+      }
+    }
+
+    // メインループ
+    function gameLoop(timestamp) {
+      if (!lastTimestamp) lastTimestamp = timestamp;
+      const dt = Math.min(0.05, (timestamp - lastTimestamp) / 1000);
+      lastTimestamp = timestamp;
+
+      update(dt);
+      render();
+      requestAnimationFrame(gameLoop);
+    }
+
+    // ==============================
+    // タップ・クリック入力処理
+    // ==============================
+    function handleCanvasPointerDown(event) {
+      if (event.pointerType === "mouse" && event.button !== 0) return;
+
+      const rect = canvas.getBoundingClientRect();
+      const x = ((event.clientX - rect.left) / rect.width) * SCREEN_W;
+      const y = ((event.clientY - rect.top) / rect.height) * SCREEN_H;
+
+      // タイトル画面はどこをタップしてもスタート
+      if (gameState === "title") {
+        startGame();
+        return;
+      }
+
+      // 結果画面ではリトライボタンをタップで再挑戦
+      if (gameState === "result") {
+        if (resultGuardTimer > 0) return;
+        const inRetry =
+          x >= RETRY_RECT.x &&
+          x <= RETRY_RECT.x + RETRY_RECT.w &&
+          y >= RETRY_RECT.y &&
+          y <= RETRY_RECT.y + RETRY_RECT.h;
+        if (inRetry) {
+          startGame();
+        }
+        return;
+      }
+
+      // プレイ中：3x3のどの穴を叩いたか判定
+      for (let i = 0; i < HOLES.length; i += 1) {
+        const hole = HOLES[i];
+        const box = hole.hitBox;
+        const inside =
+          x >= box.x &&
+          x <= box.x + box.w &&
+          y >= box.y &&
+          y <= box.y + box.h;
+
+        if (inside && hole.state === "up" && hole.progress > 0.2) {
+          hole.state = "hit";
+          hole.timer = 0;
+          score += 10;
+          hits += 1;
+          popups.push({
+            text: "+10",
+            x: hole.cx,
+            y: hole.cy - 14,
+            timer: 0.45
+          });
+          playHitSound();
+          break;
+        }
+      }
+    }
+
+    // 音のオン/オフ切り替えボタン
+    soundBtn.addEventListener("click", () => {
+      soundEnabled = !soundEnabled;
+      soundBtn.textContent = soundEnabled ? "SOUND: ON" : "SOUND: OFF";
+      soundBtn.classList.toggle("is-off", !soundEnabled);
+      soundBtn.setAttribute("aria-pressed", String(soundEnabled));
+      if (soundEnabled) {
+        playSquareTone(880, 0, 0.06, 0.07);
+      }
+    });
+
+    // 本体のSTART / RETRYボタン
+    startBtn.addEventListener("click", startGame);
+
+    // キャンバスへのタッチ・クリックイベント登録
+    canvas.addEventListener("pointerdown", handleCanvasPointerDown);
+    window.addEventListener("resize", updateCanvasScale);
+
+    // 初期化とループ開始
+    updateCanvasScale();
+    requestAnimationFrame(gameLoop);
+  </script>
+</body>
+</html>
