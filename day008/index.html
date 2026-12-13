@@ -1,0 +1,1483 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>GB風コンビニ夜勤</title>
+  <style>
+    /* ゲームボーイ本体（外装）用のグレー系・装飾ボタン用カラー */
+    :root {
+      --gb-body: #d6d6ce;
+      --gb-body-shade: #b7b7ae;
+      --gb-bezel: #595d64;
+      --gb-bezel-dark: #41444a;
+      --gb-text: #444750;
+      --gb-ab-btn: #9f1d54;
+      --gb-ab-dark: #6c1138;
+      --gb-pill-btn: #6c7078;
+      --gb-pill-dark: #474a50;
+      --gb-led-on: #e53935;
+      --page-bg: #23262b;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: "Courier New", Consolas, "MS Gothic", monospace;
+      background-color: var(--page-bg);
+      color: var(--gb-text);
+      min-height: 100vh;
+      min-height: 100dvh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 12px 6px;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    /* ゲームボーイ本体フレーム */
+    .gb-shell {
+      background-color: var(--gb-body);
+      border: 3px solid var(--gb-body-shade);
+      border-radius: 16px 16px 48px 16px;
+      padding: 12px 14px 18px;
+      box-shadow: 0 14px 32px rgba(0, 0, 0, 0.45), inset 0 2px 0 rgba(255, 255, 255, 0.5);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      max-width: 100%;
+    }
+
+    /* 本体上部の溝デザイン */
+    .gb-top-bar {
+      width: 100%;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.64rem;
+      letter-spacing: 0.1em;
+      color: #696c72;
+      padding-bottom: 6px;
+      margin-bottom: 8px;
+      border-bottom: 2px solid var(--gb-body-shade);
+    }
+
+    /* 濃いグレーの液晶ベゼル */
+    .gb-bezel {
+      background-color: var(--gb-bezel);
+      border: 2px solid var(--gb-bezel-dark);
+      border-radius: 10px 10px 28px 10px;
+      padding: 10px 14px 12px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.35);
+    }
+
+    /* ベゼル上部の装飾ライン */
+    .bezel-header {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      margin-bottom: 8px;
+      font-size: 0.56rem;
+      letter-spacing: 0.08em;
+      color: #cfd3da;
+      white-space: nowrap;
+    }
+
+    .bezel-line {
+      flex: 1;
+      height: 4px;
+      border-top: 1px solid #9da3ad;
+      border-bottom: 1px solid #7f858f;
+    }
+
+    /* 電源ランプとCanvasを並べる領域 */
+    .screen-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    /* 赤い電源ランプ（BATTERY） */
+    .power-unit {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+      width: 24px;
+      flex-shrink: 0;
+    }
+
+    .power-led {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background-color: var(--gb-led-on);
+      border: 1px solid #351616;
+      box-shadow: 0 0 6px var(--gb-led-on);
+    }
+
+    .power-label {
+      font-size: 0.45rem;
+      letter-spacing: 0.04em;
+      color: #cfd3da;
+    }
+
+    /* 160x144 Canvasを収める液晶枠 */
+    .screen-frame {
+      border: 3px solid #2b2e33;
+      background-color: #9bbc0f;
+      line-height: 0;
+      box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.4);
+    }
+
+    /* 整数倍に拡大してもドットをくっきり保つ */
+    #game-canvas {
+      display: block;
+      image-rendering: pixelated;
+      image-rendering: crisp-edges;
+      cursor: pointer;
+      touch-action: none;
+    }
+
+    /* 液晶下のタイトル刻印 */
+    .gb-brand {
+      width: 100%;
+      margin-top: 8px;
+      padding: 0 4px;
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      font-size: 0.78rem;
+      font-weight: bold;
+      letter-spacing: 0.12em;
+      color: var(--gb-text);
+    }
+
+    .gb-brand-sub {
+      font-size: 0.6rem;
+      letter-spacing: 0.08em;
+      opacity: 0.8;
+    }
+
+    /* 本体中段：十字キー装飾とA・Bボタン装飾 */
+    .gb-pad-area {
+      width: 100%;
+      margin-top: 12px;
+      padding: 0 8px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    /* 十字キー装飾 */
+    .dpad {
+      position: relative;
+      width: 56px;
+      height: 56px;
+      flex-shrink: 0;
+    }
+
+    .dpad-bar {
+      position: absolute;
+      background-color: #3a3d42;
+      border-radius: 3px;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.2), 0 2px 0 rgba(0, 0, 0, 0.28);
+    }
+
+    .dpad-v {
+      width: 18px;
+      height: 56px;
+      left: 19px;
+      top: 0;
+    }
+
+    .dpad-h {
+      width: 56px;
+      height: 18px;
+      left: 0;
+      top: 19px;
+    }
+
+    .dpad-center {
+      position: absolute;
+      width: 10px;
+      height: 10px;
+      left: 23px;
+      top: 23px;
+      border-radius: 50%;
+      background-color: #2c2f34;
+    }
+
+    /* A・Bボタン風装飾（初代GB風の斜め配置） */
+    .ab-cluster {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      background-color: rgba(0, 0, 0, 0.05);
+      padding: 6px 10px 8px;
+      border-radius: 999px;
+      transform: rotate(-18deg);
+      flex-shrink: 0;
+    }
+
+    .ab-unit {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 3px;
+    }
+
+    .ab-dot {
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      background-color: var(--gb-ab-btn);
+      border: 2px solid var(--gb-ab-dark);
+      box-shadow: inset 0 2px 2px rgba(255, 255, 255, 0.25), 0 2px 0 var(--gb-ab-dark);
+    }
+
+    .ab-label {
+      font-size: 0.62rem;
+      font-weight: bold;
+      letter-spacing: 0.08em;
+      color: var(--gb-text);
+    }
+
+    /* 本体下段：SELECT / START風の実操作ボタン（SOUND・START） */
+    .gb-system-buttons {
+      width: 100%;
+      margin-top: 14px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .gb-btn {
+      font-family: inherit;
+      font-size: 0.74rem;
+      font-weight: bold;
+      letter-spacing: 0.08em;
+      color: #f4f4ef;
+      background-color: var(--gb-pill-btn);
+      border: 2px solid var(--gb-pill-dark);
+      border-radius: 999px;
+      padding: 7px 14px;
+      cursor: pointer;
+      box-shadow: 0 3px 0 var(--gb-pill-dark);
+      transition: transform 0.08s, box-shadow 0.08s;
+      white-space: nowrap;
+    }
+
+    .gb-btn:active {
+      transform: translateY(2px);
+      box-shadow: 0 1px 0 var(--gb-pill-dark);
+    }
+
+    .gb-btn.is-off {
+      background-color: #93979e;
+      color: #ecece6;
+    }
+
+    /* スピーカー穴風のスリット装飾 */
+    .speaker-grill {
+      width: 100%;
+      margin-top: 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 0 6px;
+    }
+
+    .hint-text {
+      font-size: 0.66rem;
+      color: #5d6066;
+    }
+
+    .grill-slots {
+      display: flex;
+      gap: 5px;
+      transform: rotate(-24deg);
+    }
+
+    .grill-slot {
+      width: 4px;
+      height: 16px;
+      border-radius: 999px;
+      background-color: #9d9e96;
+      box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.35);
+    }
+
+    /* スマホ幅でも2倍表示（320x288）を極力収めるための余白調整 */
+    @media (max-width: 460px) {
+      body {
+        padding: 6px 4px;
+      }
+
+      .gb-shell {
+        padding: 10px 8px 14px;
+        border-radius: 14px 14px 36px 14px;
+      }
+
+      .gb-bezel {
+        padding: 8px 8px 10px;
+      }
+
+      .screen-row {
+        flex-direction: column;
+        gap: 6px;
+      }
+
+      .power-unit {
+        width: 100%;
+        flex-direction: row;
+        justify-content: flex-start;
+        gap: 5px;
+      }
+
+      .dpad {
+        width: 46px;
+        height: 46px;
+      }
+
+      .dpad-v {
+        width: 15px;
+        height: 46px;
+        left: 15.5px;
+      }
+
+      .dpad-h {
+        width: 46px;
+        height: 15px;
+        top: 15.5px;
+      }
+
+      .dpad-center {
+        width: 8px;
+        height: 8px;
+        left: 19px;
+        top: 19px;
+      }
+
+      .ab-dot {
+        width: 24px;
+        height: 24px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="gb-shell" aria-label="ゲームボーイ風コンビニ夜勤">
+    <div class="gb-top-bar">
+      <span>◀ OFF・ON ▶</span>
+      <span>DAY 008</span>
+    </div>
+
+    <div class="gb-bezel">
+      <div class="bezel-header" aria-hidden="true">
+        <span class="bezel-line"></span>
+        <span>DOT MATRIX WITH STEREO SOUND</span>
+        <span class="bezel-line"></span>
+      </div>
+
+      <div class="screen-row">
+        <div class="power-unit" aria-hidden="true">
+          <span class="power-led"></span>
+          <span class="power-label">BATT</span>
+        </div>
+
+        <!-- 内部解像度はゲームボーイ実機と同じ160x144に固定 -->
+        <div class="screen-frame">
+          <canvas
+            id="game-canvas"
+            width="160"
+            height="144"
+            aria-label="コンビニ夜勤ゲーム画面"
+          ></canvas>
+        </div>
+      </div>
+    </div>
+
+    <div class="gb-brand">
+      <span>KONBINI BOY</span>
+      <span class="gb-brand-sub">NIGHT SHIFT</span>
+    </div>
+
+    <!-- 十字キーとA・Bボタン風の装飾 -->
+    <div class="gb-pad-area" aria-hidden="true">
+      <div class="dpad">
+        <div class="dpad-bar dpad-v"></div>
+        <div class="dpad-bar dpad-h"></div>
+        <div class="dpad-center"></div>
+      </div>
+
+      <div class="ab-cluster">
+        <div class="ab-unit">
+          <span class="ab-dot"></span>
+          <span class="ab-label">B</span>
+        </div>
+        <div class="ab-unit">
+          <span class="ab-dot"></span>
+          <span class="ab-label">A</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- 音の切り替え・開始/リトライボタン -->
+    <div class="gb-system-buttons">
+      <button id="sound-btn" class="gb-btn" type="button" aria-pressed="true">SOUND: ON</button>
+      <button id="start-btn" class="gb-btn" type="button">START</button>
+    </div>
+
+    <div class="speaker-grill">
+      <span class="hint-text">TAP ORDERED ITEM!</span>
+      <div class="grill-slots" aria-hidden="true">
+        <span class="grill-slot"></span>
+        <span class="grill-slot"></span>
+        <span class="grill-slot"></span>
+        <span class="grill-slot"></span>
+        <span class="grill-slot"></span>
+      </div>
+    </div>
+  </main>
+
+  <script>
+    // ==============================
+    // 基本定数（解像度・ゲームボーイ4色パレット）
+    // ==============================
+    const SCREEN_W = 160;
+    const SCREEN_H = 144;
+    const GAME_DURATION = 60;
+    const WRONG_PENALTY = 3;
+    const TIMEOUT_PENALTY = 2;
+    const HIGH_SCORE_KEY = "day008_gb_konbini_highscore";
+
+    // ゲーム画面内はこの4色のみを使用
+    const GB = {
+      LIGHTEST: "#9bbc0f", // 0: 一番明るい緑（背景・白相当）
+      LIGHT:    "#8bac0f", // 1: やや明るい緑（ハイライト・棚影）
+      DARK:     "#306230", // 2: 暗い緑（商品の中間色・枠）
+      DARKEST:  "#0f380f"  // 3: 最も暗い緑（文字・輪郭線）
+    };
+
+    const PALETTE_MAP = {
+      "0": GB.LIGHTEST,
+      "1": GB.LIGHT,
+      "2": GB.DARK,
+      "3": GB.DARKEST
+    };
+
+    // ==============================
+    // 3x5 ドットフォント定義（Canvasにじみなし描画用）
+    // ==============================
+    const FONT_3X5 = {
+      "0": ["111", "101", "101", "101", "111"],
+      "1": ["010", "110", "010", "010", "111"],
+      "2": ["111", "001", "111", "100", "111"],
+      "3": ["111", "001", "111", "001", "111"],
+      "4": ["101", "101", "111", "001", "001"],
+      "5": ["111", "100", "111", "001", "111"],
+      "6": ["111", "100", "111", "101", "111"],
+      "7": ["111", "001", "001", "010", "010"],
+      "8": ["111", "101", "111", "101", "111"],
+      "9": ["111", "101", "111", "001", "111"],
+      "A": ["010", "101", "111", "101", "101"],
+      "B": ["110", "101", "110", "101", "110"],
+      "C": ["011", "100", "100", "100", "011"],
+      "D": ["110", "101", "101", "101", "110"],
+      "E": ["111", "100", "110", "100", "111"],
+      "F": ["111", "100", "110", "100", "100"],
+      "G": ["011", "100", "101", "101", "011"],
+      "H": ["101", "101", "111", "101", "101"],
+      "I": ["111", "010", "010", "010", "111"],
+      "J": ["001", "001", "001", "101", "010"],
+      "K": ["101", "101", "110", "101", "101"],
+      "L": ["100", "100", "100", "100", "111"],
+      "M": ["101", "111", "111", "101", "101"],
+      "N": ["110", "101", "101", "101", "101"],
+      "O": ["010", "101", "101", "101", "010"],
+      "P": ["110", "101", "110", "100", "100"],
+      "Q": ["010", "101", "101", "111", "011"],
+      "R": ["110", "101", "110", "101", "101"],
+      "S": ["011", "100", "010", "001", "110"],
+      "T": ["111", "010", "010", "010", "010"],
+      "U": ["101", "101", "101", "101", "111"],
+      "V": ["101", "101", "101", "101", "010"],
+      "W": ["101", "101", "111", "111", "101"],
+      "X": ["101", "101", "010", "101", "101"],
+      "Y": ["101", "101", "010", "010", "010"],
+      "Z": ["111", "001", "010", "100", "111"],
+      "!": ["010", "010", "010", "000", "010"],
+      ":": ["000", "010", "000", "010", "000"],
+      "+": ["000", "010", "111", "010", "000"],
+      "-": ["000", "000", "111", "000", "000"],
+      "/": ["001", "001", "010", "100", "100"],
+      ".": ["000", "000", "000", "000", "010"],
+      " ": ["000", "000", "000", "000", "000"]
+    };
+
+    // ==============================
+    // コンビニ商品9種のドット絵（16x16ピクセル）
+    // 上段: 主食 / 中段: 麺・お菓子・アイス / 下段: 飲み物
+    // ==============================
+    const ITEMS = [
+      {
+        id: "onigiri",
+        name: "ONIGIRI",
+        sprite: [
+          ".......33.......",
+          "......3003......",
+          ".....300003.....",
+          "....30000003....",
+          "...3000000103...",
+          "..300000000103..",
+          ".30000333300103.",
+          ".30003333330003.",
+          "3000033223300103",
+          "3000033223300103",
+          "3000033333300003",
+          "3001033333301103",
+          ".33333333333333.",
+          "..333333333333..",
+          "................",
+          "................"
+        ]
+      },
+      {
+        id: "bento",
+        name: "BENTO",
+        sprite: [
+          "................",
+          "................",
+          ".33333333333333.",
+          "3222222222222223",
+          "3200000322311223",
+          "3200000323111223",
+          "3200300322332223",
+          "3200000333333323",
+          "3200000323323323",
+          "3200000323123123",
+          "3200000323323323",
+          "3222222222222223",
+          ".33333333333333.",
+          "................",
+          "................",
+          "................"
+        ]
+      },
+      {
+        id: "bread",
+        name: "BREAD",
+        sprite: [
+          "................",
+          "..333333333333..",
+          ".32222222222223.",
+          "3220000000000223",
+          "3200000000000023",
+          "3200001000000023",
+          ".32000000010023.",
+          ".32000000000023.",
+          ".32001000000023.",
+          ".32000000001023.",
+          ".32000000000023.",
+          ".32000010000023.",
+          ".32200000000223.",
+          "..322222222223..",
+          "...3333333333...",
+          "................"
+        ]
+      },
+      {
+        id: "ramen",
+        name: "RAMEN",
+        sprite: [
+          "....3...3...3...",
+          "...3...3...3....",
+          "....3...3...3...",
+          ".33333333333333.",
+          "3000000000000003",
+          ".33333333333333.",
+          ".32222222222223.",
+          "..300000000003..",
+          "..302320232003..",
+          "..300200020003..",
+          "..300000000003..",
+          "...3222222223...",
+          "...3222222223...",
+          "...3333333333...",
+          "................",
+          "................"
+        ]
+      },
+      {
+        id: "snack",
+        name: "SNACK",
+        // 上下のギザギザ圧着と中央ラベルでスナック袋をはっきり表現
+        sprite: [
+          "................",
+          ".3.3.3.33.3.3.3.",
+          ".31111111111113.",
+          "..333333333333..",
+          "..322222222223..",
+          "..320000000023..",
+          "..320033330023..",
+          "..320311113023..",
+          "..320311113023..",
+          "..320033330023..",
+          "..320000000023..",
+          "..322222222223..",
+          "..333333333333..",
+          ".31111111111113.",
+          ".3.3.3.33.3.3.3.",
+          "................"
+        ]
+      },
+      {
+        id: "ice",
+        name: "ICE",
+        sprite: [
+          ".......33.......",
+          "......3003......",
+          ".....300003.....",
+          "....30000103....",
+          "...3000000103...",
+          "...3001100003...",
+          "..300000000103..",
+          "..333333333333..",
+          "...3212121213...",
+          "....31212123....",
+          "....32121213....",
+          ".....312123.....",
+          ".....321213.....",
+          "......3123......",
+          ".......33.......",
+          "................"
+        ]
+      },
+      {
+        id: "milk",
+        name: "MILK",
+        // 屋根型ゲーブルトップ＋右側の影面で立体的な牛乳パックを表現
+        sprite: [
+          "................",
+          "....33333333....",
+          "....30000003....",
+          "...3111111323...",
+          "..311111132223..",
+          "..333333333333..",
+          "..322222232223..",
+          "..300000031123..",
+          "..300330031123..",
+          "..303113031123..",
+          "..303333031123..",
+          "..300000031123..",
+          "..322222232223..",
+          "..300000031123..",
+          "..333333333333..",
+          "................"
+        ]
+      },
+      {
+        id: "juice",
+        name: "JUICE",
+        sprite: [
+          "......3333......",
+          "......3223......",
+          "......3333......",
+          ".....300003.....",
+          "....30000103....",
+          "...3000000103...",
+          "...3333333333...",
+          "...3222222223...",
+          "...3200330023...",
+          "...3203333023...",
+          "...3200330023...",
+          "...3333333333...",
+          "...3000000103...",
+          "...3000000103...",
+          "....33333333....",
+          "................"
+        ]
+      },
+      {
+        id: "coffee",
+        name: "COFFEE",
+        // カップ本体と取っ手の視覚的重心が左右中央に来るよう配置
+        sprite: [
+          ".....3...3......",
+          "......3...3.....",
+          ".....3...3......",
+          "................",
+          "...333333333....",
+          "...311111113....",
+          "...3222222233...",
+          "...320222223.3..",
+          "...320222223.3..",
+          "...320222223.3..",
+          "...3222222233...",
+          "...322222223....",
+          "...322222223....",
+          "....3333333.....",
+          "....1111111.....",
+          "................"
+        ]
+      }
+    ];
+
+    // 夜勤に訪れるお客さんアイコン3種（12x12ピクセル）
+    const CUSTOMERS = [
+      [
+        "...333333...",
+        "..33333333..",
+        ".3322222233.",
+        ".3000000003.",
+        ".3030000303.",
+        ".3000000003.",
+        ".3003333003.",
+        "..30000003..",
+        "...333333...",
+        "..32200223..",
+        ".3222332223.",
+        ".3222222223."
+      ],
+      [
+        "..33333333..",
+        ".3222222223.",
+        "333333333333",
+        ".3000000003.",
+        ".3033003303.",
+        ".3000000003.",
+        ".3000330003.",
+        "..30000003..",
+        "...333333...",
+        "..31111113..",
+        ".3112222113.",
+        ".3112222113."
+      ],
+      [
+        "....3333....",
+        "..33222233..",
+        ".3222222223.",
+        ".3200000023.",
+        ".3030000303.",
+        ".3000000003.",
+        ".3003003003.",
+        "..30033003..",
+        "...333333...",
+        "..33000033..",
+        ".3322222233.",
+        ".3322222233."
+      ]
+    ];
+
+    // 3x3のコンビニ棚スロット座標（160x144基準）
+    const SHELF_CELLS = [];
+    for (let r = 0; r < 3; r += 1) {
+      for (let c = 0; c < 3; c += 1) {
+        SHELF_CELLS.push({
+          index: r * 3 + c,
+          x: 4 + c * 52,
+          y: 42 + r * 34,
+          w: 48,
+          h: 31,
+          flashType: null, // "ok" | "ng" | null
+          flashTimer: 0
+        });
+      }
+    }
+
+    // 結果画面内のドット風リトライボタン領域
+    const RETRY_RECT = { x: 42, y: 112, w: 76, h: 18 };
+
+    // DOM要素の取得
+    const canvas = document.getElementById("game-canvas");
+    const ctx = canvas.getContext("2d");
+    const soundBtn = document.getElementById("sound-btn");
+    const startBtn = document.getElementById("start-btn");
+
+    // ゲーム状態管理
+    let gameState = "title"; // "title" | "playing" | "result"
+    let score = 0;
+    let successCount = 0;
+    let combo = 0;
+    let highScore = loadHighScore();
+    let isNewBest = false;
+    let timeLeft = GAME_DURATION;
+
+    // 現在の注文状態
+    let currentOrderIndex = 0;
+    let currentCustomerIndex = 0;
+    let orderTimeLeft = 4.5;
+    let orderDuration = 4.5;
+
+    // 演出・タイマー管理
+    let blinkTimer = 0;
+    let shakeTimer = 0;
+    let orderFlashTimer = 0;
+    let resultGuardTimer = 0;
+    let lastTimestamp = 0;
+    let popups = [];
+
+    // 音声管理（Web Audio API・矩形波）
+    let soundEnabled = true;
+    let audioCtx = null;
+
+    // ハイスコアをlocalStorageから読み込む
+    function loadHighScore() {
+      try {
+        const saved = Number(localStorage.getItem(HIGH_SCORE_KEY));
+        return Number.isFinite(saved) && saved > 0 ? saved : 0;
+      } catch (e) {
+        return 0;
+      }
+    }
+
+    // ハイスコアをlocalStorageへ保存する
+    function saveHighScore(value) {
+      try {
+        localStorage.setItem(HIGH_SCORE_KEY, String(value));
+      } catch (e) {}
+    }
+
+    // 画面幅・高さに収まる最大の整数倍スケール（1x〜3x）でCanvasを拡大表示
+    function updateCanvasScale() {
+      const isNarrow = window.innerWidth <= 460;
+      const horizMargin = isNarrow ? 34 : 96;
+      const vertMargin = isNarrow ? 250 : 270;
+      const maxByWidth = Math.floor((window.innerWidth - horizMargin) / SCREEN_W);
+      const maxByHeight = Math.floor((window.innerHeight - vertMargin) / SCREEN_H);
+      const scale = Math.max(1, Math.min(3, maxByWidth, maxByHeight));
+
+      canvas.style.width = `${SCREEN_W * scale}px`;
+      canvas.style.height = `${SCREEN_H * scale}px`;
+    }
+
+    // ==============================
+    // Web Audio API（矩形波サウンド）
+    // ==============================
+    function ensureAudioContext() {
+      if (!soundEnabled) return null;
+      try {
+        if (!audioCtx) {
+          const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+          audioCtx = new AudioContextClass();
+        }
+        if (audioCtx.state === "suspended") {
+          audioCtx.resume();
+        }
+        return audioCtx;
+      } catch (e) {
+        return null;
+      }
+    }
+
+    // 指定した周波数と長さの矩形波ノートを予約再生する
+    function playSquareTone(freq, startOffset, duration, volume = 0.08) {
+      const ac = ensureAudioContext();
+      if (!ac) return;
+
+      const now = ac.currentTime + startOffset;
+      const osc = ac.createOscillator();
+      const gain = ac.createGain();
+
+      osc.type = "square";
+      osc.frequency.setValueAtTime(freq, now);
+
+      gain.gain.setValueAtTime(volume, now);
+      gain.gain.setValueAtTime(volume, now + Math.max(0.01, duration - 0.015));
+      gain.gain.linearRampToValueAtTime(0.0001, now + duration);
+
+      osc.connect(gain);
+      gain.connect(ac.destination);
+      osc.start(now);
+      osc.stop(now + duration + 0.01);
+    }
+
+    // 開始音（夜勤スタートの明るいチャイム）
+    function playStartSound() {
+      playSquareTone(523.25, 0.00, 0.07, 0.08); // C5
+      playSquareTone(659.25, 0.07, 0.07, 0.08); // E5
+      playSquareTone(783.99, 0.14, 0.07, 0.08); // G5
+      playSquareTone(1046.5, 0.21, 0.15, 0.09); // C6
+    }
+
+    // 正解音（レジのスキャン音＋得点ピコン）
+    function playCorrectSound() {
+      playSquareTone(987.77, 0.00, 0.045, 0.08); // B5
+      playSquareTone(1318.5, 0.045, 0.09, 0.09); // E6
+    }
+
+    // 不正解・時間切れ音（低音のブザー2連）
+    function playWrongSound() {
+      playSquareTone(185.0, 0.00, 0.09, 0.1);
+      playSquareTone(138.6, 0.10, 0.14, 0.1);
+    }
+
+    // 終了音（シフト終了の下降フレーズ）
+    function playEndSound() {
+      playSquareTone(783.99, 0.00, 0.10, 0.09); // G5
+      playSquareTone(659.25, 0.11, 0.10, 0.09); // E5
+      playSquareTone(523.25, 0.22, 0.10, 0.09); // C5
+      playSquareTone(392.00, 0.33, 0.28, 0.09); // G4
+    }
+
+    // ==============================
+    // ドット絵描画ユーティリティ
+    // ==============================
+    function drawPixelText(text, x, y, color, scale = 1, align = "left") {
+      const upper = String(text).toUpperCase();
+      const charStep = 4 * scale;
+      const totalWidth = upper.length > 0 ? upper.length * charStep - scale : 0;
+
+      let startX = Math.round(x);
+      if (align === "center") {
+        startX = Math.round(x - totalWidth / 2);
+      } else if (align === "right") {
+        startX = Math.round(x - totalWidth);
+      }
+      const startY = Math.round(y);
+
+      ctx.fillStyle = color;
+      for (let i = 0; i < upper.length; i += 1) {
+        const glyph = FONT_3X5[upper[i]] || FONT_3X5[" "];
+        const gx = startX + i * charStep;
+        for (let row = 0; row < 5; row += 1) {
+          for (let col = 0; col < 3; col += 1) {
+            if (glyph[row][col] === "1") {
+              ctx.fillRect(gx + col * scale, startY + row * scale, scale, scale);
+            }
+          }
+        }
+      }
+    }
+
+    // 文字列配列で定義したドットスプライトを整数座標で描画
+    function drawSprite(sprite, x, y, invert = false) {
+      const startX = Math.round(x);
+      const startY = Math.round(y);
+      const invertMap = { "0": "3", "1": "2", "2": "1", "3": "0" };
+
+      for (let row = 0; row < sprite.length; row += 1) {
+        const line = sprite[row];
+        for (let col = 0; col < line.length; col += 1) {
+          const ch = line[col];
+          if (ch === ".") continue;
+          const mapped = invert ? invertMap[ch] : ch;
+          ctx.fillStyle = PALETTE_MAP[mapped];
+          ctx.fillRect(startX + col, startY + row, 1, 1);
+        }
+      }
+    }
+
+    // 画面上部のスコア＆残り時間HUDを描く（Y: 0..13）
+    function drawHud() {
+      ctx.fillStyle = GB.DARKEST;
+      ctx.fillRect(0, 0, SCREEN_W, 13);
+
+      const scoreText = `SC:${String(score).padStart(4, "0")}`;
+      drawPixelText(scoreText, 4, 4, GB.LIGHTEST, 1, "left");
+
+      const okText = `OK:${String(successCount).padStart(2, "0")}`;
+      drawPixelText(okText, 76, 4, GB.LIGHT, 1, "center");
+
+      const remainSec = Math.ceil(Math.max(0, timeLeft));
+      const timeText = `TM:${String(remainSec).padStart(2, "0")}`;
+      const isUrgent = gameState === "playing" && remainSec <= 10 && Math.floor(blinkTimer * 6) % 2 === 0;
+      if (isUrgent) {
+        ctx.fillStyle = GB.LIGHTEST;
+        ctx.fillRect(126, 2, 31, 9);
+        drawPixelText(timeText, 155, 4, GB.DARKEST, 1, "right");
+      } else {
+        drawPixelText(timeText, 155, 4, GB.LIGHTEST, 1, "right");
+      }
+    }
+
+    // 注文パネルと注文制限時間ゲージを描く（Y: 14..38）
+    function drawOrderArea() {
+      const orderItem = ITEMS[currentOrderIndex];
+      const isOrderFlash = orderFlashTimer > 0 && Math.floor(orderFlashTimer * 18) % 2 === 0;
+
+      // パネル背景
+      ctx.fillStyle = isOrderFlash ? GB.DARK : GB.LIGHT;
+      ctx.fillRect(0, 13, SCREEN_W, 26);
+
+      // 左のお客さんアイコン枠（16x16）
+      ctx.fillStyle = GB.DARKEST;
+      ctx.fillRect(4, 15, 16, 16);
+      ctx.fillStyle = GB.LIGHTEST;
+      ctx.fillRect(5, 16, 14, 14);
+      drawSprite(CUSTOMERS[currentCustomerIndex], 6, 17);
+
+      // 右側の注文吹き出し枠（商品名を英語で大きく表示）
+      ctx.fillStyle = GB.DARKEST;
+      ctx.fillRect(23, 15, 133, 16);
+      ctx.fillStyle = isOrderFlash ? GB.DARKEST : GB.LIGHTEST;
+      ctx.fillRect(24, 16, 131, 14);
+
+      // 吹き出しの小さな左向き三角
+      ctx.fillStyle = GB.DARKEST;
+      ctx.fillRect(21, 21, 2, 4);
+      ctx.fillStyle = isOrderFlash ? GB.DARKEST : GB.LIGHTEST;
+      ctx.fillRect(22, 22, 2, 2);
+
+      // 英語の商品名を2倍ドット文字で中央描画
+      drawPixelText(
+        orderItem.name,
+        89,
+        18,
+        isOrderFlash ? GB.LIGHTEST : GB.DARKEST,
+        2,
+        "center"
+      );
+
+      // 注文の残り時間ゲージ（Y: 33..37）
+      const barX = 4;
+      const barY = 33;
+      const barW = 152;
+      const barH = 4;
+      const ratio = Math.max(0, Math.min(1, orderTimeLeft / orderDuration));
+      const fillW = Math.round((barW - 2) * ratio);
+
+      ctx.fillStyle = GB.DARKEST;
+      ctx.fillRect(barX, barY, barW, barH);
+      ctx.fillStyle = GB.LIGHTEST;
+      ctx.fillRect(barX + 1, barY + 1, barW - 2, barH - 2);
+
+      const barUrgent = ratio <= 0.3 && Math.floor(blinkTimer * 10) % 2 === 0;
+      ctx.fillStyle = barUrgent ? GB.DARK : GB.DARKEST;
+      if (fillW > 0) {
+        ctx.fillRect(barX + 1, barY + 1, fillW, barH - 2);
+      }
+
+      // 注文エリアと棚の境界線
+      ctx.fillStyle = GB.DARKEST;
+      ctx.fillRect(0, 39, SCREEN_W, 1);
+    }
+
+    // 3x3のコンビニ陳列棚と商品ドット絵を描く（Y: 40..143）
+    function drawShelves() {
+      // 棚エリアの背景
+      ctx.fillStyle = GB.LIGHTEST;
+      ctx.fillRect(0, 40, SCREEN_W, SCREEN_H - 40);
+
+      // 3段の陳列棚ラインを描画
+      [73, 107, 141].forEach((shelfY) => {
+        ctx.fillStyle = GB.DARK;
+        ctx.fillRect(2, shelfY, SCREEN_W - 4, 2);
+      });
+
+      // 9つの商品スロットを描画
+      SHELF_CELLS.forEach((cell) => {
+        const item = ITEMS[cell.index];
+        const isOkFlash = cell.flashType === "ok" && cell.flashTimer > 0;
+        const isNgFlash = cell.flashType === "ng" && cell.flashTimer > 0;
+
+        // スロット枠（正解時は濃緑塗りつぶし、不正解時は点滅）
+        if (isOkFlash) {
+          ctx.fillStyle = GB.DARKEST;
+          ctx.fillRect(cell.x, cell.y, cell.w, cell.h);
+          ctx.fillStyle = GB.DARK;
+          ctx.fillRect(cell.x + 1, cell.y + 1, cell.w - 2, cell.h - 2);
+        } else if (isNgFlash) {
+          ctx.fillStyle = GB.DARKEST;
+          ctx.fillRect(cell.x, cell.y, cell.w, cell.h);
+          ctx.fillStyle = GB.LIGHT;
+          ctx.fillRect(cell.x + 2, cell.y + 2, cell.w - 4, cell.h - 4);
+        } else {
+          ctx.fillStyle = GB.DARK;
+          ctx.fillRect(cell.x, cell.y, cell.w, cell.h);
+          ctx.fillStyle = GB.LIGHTEST;
+          ctx.fillRect(cell.x + 1, cell.y + 1, cell.w - 2, cell.h - 2);
+
+          // 棚の奥行き感を出す上部の薄い影と下部の値札風ライン
+          ctx.fillStyle = GB.LIGHT;
+          ctx.fillRect(cell.x + 1, cell.y + 1, cell.w - 2, 2);
+          ctx.fillRect(cell.x + 10, cell.y + cell.h - 4, cell.w - 20, 2);
+        }
+
+        // 商品スプライト（16x16）をセル中央に配置
+        const spriteX = cell.x + Math.floor((cell.w - 16) / 2);
+        const spriteY = cell.y + 5;
+        drawSprite(item.sprite, spriteX, spriteY, isOkFlash);
+      });
+
+      // スコア・ペナルティのポップアップ文字を描画
+      popups.forEach((p) => {
+        const py = Math.round(p.y);
+        ctx.fillStyle = GB.LIGHTEST;
+        ctx.fillRect(p.x - 15, py - 1, 30, 7);
+        drawPixelText(p.text, p.x, py, GB.DARKEST, 1, "center");
+      });
+    }
+
+    // タイトル画面を描画
+    function drawTitleScreen() {
+      ctx.fillStyle = GB.LIGHTEST;
+      ctx.fillRect(0, 0, SCREEN_W, SCREEN_H);
+
+      // 外枠フレーム
+      ctx.fillStyle = GB.DARK;
+      ctx.fillRect(3, 3, SCREEN_W - 6, SCREEN_H - 6);
+      ctx.fillStyle = GB.LIGHTEST;
+      ctx.fillRect(5, 5, SCREEN_W - 10, SCREEN_H - 10);
+      ctx.fillStyle = GB.DARKEST;
+      ctx.fillRect(7, 7, SCREEN_W - 14, SCREEN_H - 14);
+      ctx.fillStyle = GB.LIGHTEST;
+      ctx.fillRect(8, 8, SCREEN_W - 16, SCREEN_H - 16);
+
+      // 夜勤をイメージした上部ナイトヘッダー（月と星）
+      ctx.fillStyle = GB.DARKEST;
+      ctx.fillRect(12, 12, 136, 36);
+
+      // 三日月と小さな星のドット
+      ctx.fillStyle = GB.LIGHTEST;
+      ctx.fillRect(18, 16, 4, 6);
+      ctx.fillStyle = GB.DARKEST;
+      ctx.fillRect(20, 17, 3, 4);
+      ctx.fillStyle = GB.LIGHT;
+      ctx.fillRect(140, 17, 1, 1);
+      ctx.fillRect(134, 21, 1, 1);
+      ctx.fillRect(27, 18, 1, 1);
+
+      drawPixelText("KONBINI", SCREEN_W / 2, 16, GB.LIGHTEST, 2, "center");
+      drawPixelText("NIGHT SHIFT", SCREEN_W / 2, 34, GB.LIGHT, 1, "center");
+
+      // 代表的なコンビニ商品3種（おにぎり・牛乳・カップ麺）を並べて展示
+      const showcaseIndices = [0, 6, 3];
+      showcaseIndices.forEach((itemIdx, pos) => {
+        const sx = 28 + pos * 44;
+        const sy = 57 + ((Math.floor(blinkTimer * 3) + pos) % 2 === 0 ? 0 : 1);
+        ctx.fillStyle = GB.LIGHT;
+        ctx.fillRect(sx - 2, 74, 20, 2);
+        drawSprite(ITEMS[itemIdx].sprite, sx, sy);
+      });
+
+      // ハイスコアと制限時間の案内
+      drawPixelText(`BEST SCORE: ${String(highScore).padStart(4, "0")}`, SCREEN_W / 2, 86, GB.DARKEST, 1, "center");
+      drawPixelText("60 SEC / PICK ORDER", SCREEN_W / 2, 97, GB.DARK, 1, "center");
+
+      // 点滅する開始ボタン案内
+      if (Math.floor(blinkTimer * 2.5) % 2 === 0) {
+        ctx.fillStyle = GB.DARKEST;
+        ctx.fillRect(28, 112, 104, 16);
+        drawPixelText("TAP TO START!", SCREEN_W / 2, 118, GB.LIGHTEST, 1, "center");
+      }
+    }
+
+    // ランク判定（スコアに応じてS〜C）
+    function getRank(finalScore) {
+      if (finalScore >= 3800) return "S";
+      if (finalScore >= 2500) return "A";
+      if (finalScore >= 1300) return "B";
+      return "C";
+    }
+
+    // 時間切れ時の結果画面を描画
+    function drawResultOverlay() {
+      ctx.fillStyle = GB.DARKEST;
+      ctx.fillRect(14, 18, 132, 118);
+      ctx.fillStyle = GB.LIGHT;
+      ctx.fillRect(16, 20, 128, 114);
+      ctx.fillStyle = GB.LIGHTEST;
+      ctx.fillRect(18, 22, 124, 110);
+
+      // 見出し「TIME UP!」
+      ctx.fillStyle = GB.DARKEST;
+      ctx.fillRect(24, 27, 112, 18);
+      drawPixelText("TIME UP!", SCREEN_W / 2, 31, GB.LIGHTEST, 2, "center");
+
+      // スコア・成功数・ハイスコア・ランク
+      drawPixelText(`SCORE: ${String(score).padStart(4, "0")}`, 30, 53, GB.DARKEST, 1, "left");
+      drawPixelText(`ITEMS: ${String(successCount).padStart(2, "0")}`, 30, 65, GB.DARK, 1, "left");
+      drawPixelText(`BEST : ${String(highScore).padStart(4, "0")}`, 30, 77, GB.DARK, 1, "left");
+      if (isNewBest) {
+        drawPixelText("NEW!", 116, 77, GB.DARKEST, 1, "left");
+      }
+
+      // ランクを大きく強調
+      drawPixelText("RANK", 30, 93, GB.DARKEST, 1, "left");
+      ctx.fillStyle = GB.DARKEST;
+      ctx.fillRect(62, 88, 20, 16);
+      drawPixelText(getRank(score), 72, 91, GB.LIGHTEST, 2, "center");
+
+      // 画面内リトライボタン
+      ctx.fillStyle = GB.DARKEST;
+      ctx.fillRect(RETRY_RECT.x, RETRY_RECT.y, RETRY_RECT.w, RETRY_RECT.h);
+      ctx.fillStyle = GB.DARK;
+      ctx.fillRect(RETRY_RECT.x + 1, RETRY_RECT.y + 1, RETRY_RECT.w - 2, RETRY_RECT.h - 2);
+      ctx.fillStyle = GB.DARKEST;
+      ctx.fillRect(RETRY_RECT.x + 2, RETRY_RECT.y + 2, RETRY_RECT.w - 4, RETRY_RECT.h - 4);
+      drawPixelText("RETRY", SCREEN_W / 2, RETRY_RECT.y + 6, GB.LIGHTEST, 1, "center");
+    }
+
+    // ==============================
+    // ゲーム進行ロジック
+    // ==============================
+    // 残り時間に応じた注文の制限時間を算出（時間が減るほど短くなる）
+    function getOrderTimeLimit() {
+      const elapsedRatio = 1 - Math.max(0, timeLeft) / GAME_DURATION;
+      return Math.max(1.8, 4.5 - elapsedRatio * 2.7);
+    }
+
+    // 次の注文をランダムに生成（直前と同じ商品は連続させない）
+    function pickNextOrder(avoidPrevious = true) {
+      let nextIdx = Math.floor(Math.random() * ITEMS.length);
+      if (avoidPrevious && ITEMS.length > 1) {
+        while (nextIdx === currentOrderIndex) {
+          nextIdx = Math.floor(Math.random() * ITEMS.length);
+        }
+      }
+      currentOrderIndex = nextIdx;
+      currentCustomerIndex = Math.floor(Math.random() * CUSTOMERS.length);
+      orderDuration = getOrderTimeLimit();
+      orderTimeLeft = orderDuration;
+    }
+
+    // ポップアップ文字を追加
+    function addPopup(text, x, y) {
+      popups.push({ text, x, y, timer: 0.5 });
+    }
+
+    // シフト終了（ゲームオーバー）処理
+    function finishGame() {
+      timeLeft = 0;
+      gameState = "result";
+      resultGuardTimer = 0.45; // 終了直後の誤タップ防止
+      isNewBest = false;
+      if (score > highScore) {
+        highScore = score;
+        isNewBest = true;
+        saveHighScore(highScore);
+      }
+      playEndSound();
+    }
+
+    // ゲーム開始・リトライ
+    function startGame() {
+      ensureAudioContext();
+      gameState = "playing";
+      score = 0;
+      successCount = 0;
+      combo = 0;
+      isNewBest = false;
+      timeLeft = GAME_DURATION;
+      shakeTimer = 0;
+      orderFlashTimer = 0;
+      resultGuardTimer = 0;
+      popups = [];
+
+      SHELF_CELLS.forEach((cell) => {
+        cell.flashType = null;
+        cell.flashTimer = 0;
+      });
+
+      pickNextOrder(false);
+      startBtn.textContent = "RETRY";
+      playStartSound();
+    }
+
+    // 毎フレームの状態更新
+    function update(dt) {
+      blinkTimer += dt;
+
+      if (gameState === "result") {
+        if (resultGuardTimer > 0) {
+          resultGuardTimer = Math.max(0, resultGuardTimer - dt);
+        }
+        return;
+      }
+
+      if (gameState !== "playing") return;
+
+      // 全体の残り時間カウントダウン
+      timeLeft -= dt;
+      if (timeLeft <= 0) {
+        finishGame();
+        return;
+      }
+
+      // 現在の注文の制限時間カウントダウン
+      orderTimeLeft -= dt;
+      if (orderTimeLeft <= 0) {
+        combo = 0;
+        timeLeft -= TIMEOUT_PENALTY;
+        orderFlashTimer = 0.35;
+        shakeTimer = 0.2;
+        addPopup(`-${TIMEOUT_PENALTY}S`, SCREEN_W / 2, 44);
+        playWrongSound();
+
+        if (timeLeft <= 0) {
+          finishGame();
+          return;
+        }
+        pickNextOrder(true);
+      }
+
+      // 棚フラッシュ・揺れ・ポップアップの更新
+      if (shakeTimer > 0) shakeTimer = Math.max(0, shakeTimer - dt);
+      if (orderFlashTimer > 0) orderFlashTimer = Math.max(0, orderFlashTimer - dt);
+
+      SHELF_CELLS.forEach((cell) => {
+        if (cell.flashTimer > 0) {
+          cell.flashTimer = Math.max(0, cell.flashTimer - dt);
+          if (cell.flashTimer === 0) cell.flashType = null;
+        }
+      });
+
+      popups.forEach((p) => {
+        p.y -= 16 * dt;
+        p.timer -= dt;
+      });
+      popups = popups.filter((p) => p.timer > 0);
+    }
+
+    // 1フレーム分の描画処理
+    function render() {
+      if (gameState === "title") {
+        drawTitleScreen();
+        return;
+      }
+
+      // ミス時の軽い画面揺れ演出（1px単位のドット移動）
+      const shakeX = shakeTimer > 0 ? (Math.floor(shakeTimer * 40) % 2 === 0 ? -1 : 1) : 0;
+
+      ctx.save();
+      ctx.fillStyle = GB.DARKEST;
+      ctx.fillRect(0, 0, SCREEN_W, SCREEN_H);
+      ctx.translate(shakeX, 0);
+
+      drawShelves();
+      drawOrderArea();
+      drawHud();
+      ctx.restore();
+
+      if (gameState === "result") {
+        drawResultOverlay();
+      }
+    }
+
+    // メインループ
+    function gameLoop(timestamp) {
+      if (!lastTimestamp) lastTimestamp = timestamp;
+      const dt = Math.min(0.05, (timestamp - lastTimestamp) / 1000);
+      lastTimestamp = timestamp;
+
+      update(dt);
+      render();
+      requestAnimationFrame(gameLoop);
+    }
+
+    // ==============================
+    // タップ・クリック入力処理
+    // ==============================
+    function handleCanvasPointerDown(event) {
+      if (event.pointerType === "mouse" && event.button !== 0) return;
+
+      const rect = canvas.getBoundingClientRect();
+      const x = ((event.clientX - rect.left) / rect.width) * SCREEN_W;
+      const y = ((event.clientY - rect.top) / rect.height) * SCREEN_H;
+
+      // タイトル画面はどこをタップしてもスタート
+      if (gameState === "title") {
+        startGame();
+        return;
+      }
+
+      // 結果画面ではリトライボタンをタップで再挑戦
+      if (gameState === "result") {
+        if (resultGuardTimer > 0) return;
+        const inRetry =
+          x >= RETRY_RECT.x &&
+          x <= RETRY_RECT.x + RETRY_RECT.w &&
+          y >= RETRY_RECT.y &&
+          y <= RETRY_RECT.y + RETRY_RECT.h;
+        if (inRetry) {
+          startGame();
+        }
+        return;
+      }
+
+      // プレイ中：3x3のどの棚スロットをタップしたか判定
+      for (let i = 0; i < SHELF_CELLS.length; i += 1) {
+        const cell = SHELF_CELLS[i];
+        const inside =
+          x >= cell.x &&
+          x <= cell.x + cell.w &&
+          y >= cell.y &&
+          y <= cell.y + cell.h;
+
+        if (!inside) continue;
+
+        const centerX = cell.x + Math.floor(cell.w / 2);
+        const topY = cell.y + 2;
+
+        if (cell.index === currentOrderIndex) {
+          // 正解：基本点＋スピードボーナス＋コンボボーナスを加算
+          const speedRatio = Math.max(0, orderTimeLeft / orderDuration);
+          const speedBonus = Math.round(speedRatio * 40);
+          const comboBonus = Math.min(60, combo * 5);
+          const gained = 100 + speedBonus + comboBonus;
+
+          score += gained;
+          successCount += 1;
+          combo += 1;
+          cell.flashType = "ok";
+          cell.flashTimer = 0.2;
+          addPopup(`+${gained}`, centerX, topY);
+          playCorrectSound();
+          pickNextOrder(true);
+        } else {
+          // 不正解：時間ペナルティとコンボリセット
+          combo = 0;
+          timeLeft -= WRONG_PENALTY;
+          cell.flashType = "ng";
+          cell.flashTimer = 0.28;
+          shakeTimer = 0.22;
+          addPopup(`-${WRONG_PENALTY}S`, centerX, topY);
+          playWrongSound();
+
+          if (timeLeft <= 0) {
+            finishGame();
+          }
+        }
+        break;
+      }
+    }
+
+    // 音のオン/オフ切り替えボタン
+    soundBtn.addEventListener("click", () => {
+      soundEnabled = !soundEnabled;
+      soundBtn.textContent = soundEnabled ? "SOUND: ON" : "SOUND: OFF";
+      soundBtn.classList.toggle("is-off", !soundEnabled);
+      soundBtn.setAttribute("aria-pressed", String(soundEnabled));
+      if (soundEnabled) {
+        playSquareTone(880, 0, 0.06, 0.07);
+      }
+    });
+
+    // 本体のSTART / RETRYボタン
+    startBtn.addEventListener("click", startGame);
+
+    // キャンバスへのタッチ・クリックイベント登録
+    canvas.addEventListener("pointerdown", handleCanvasPointerDown);
+    window.addEventListener("resize", updateCanvasScale);
+
+    // 初期化とループ開始
+    updateCanvasScale();
+    requestAnimationFrame(gameLoop);
+  </script>
+</body>
+</html>
