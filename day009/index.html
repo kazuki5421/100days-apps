@@ -1,0 +1,1486 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Pocket Japan 02: Onsen Yumomi</title>
+  <style>
+    /* ゲームボーイ本体（外装）用のグレー系・装飾ボタン用カラー */
+    :root {
+      --gb-body: #d6d6ce;
+      --gb-body-shade: #b7b7ae;
+      --gb-bezel: #595d64;
+      --gb-bezel-dark: #41444a;
+      --gb-text: #444750;
+      --gb-ab-btn: #9f1d54;
+      --gb-ab-dark: #6c1138;
+      --gb-pill-btn: #6c7078;
+      --gb-pill-dark: #474a50;
+      --gb-led-on: #e53935;
+      --page-bg: #23262b;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: "Courier New", Consolas, "MS Gothic", monospace;
+      background-color: var(--page-bg);
+      color: var(--gb-text);
+      min-height: 100vh;
+      min-height: 100dvh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 12px 6px;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    /* ゲームボーイ本体フレーム */
+    .gb-shell {
+      background-color: var(--gb-body);
+      border: 3px solid var(--gb-body-shade);
+      border-radius: 16px 16px 48px 16px;
+      padding: 12px 14px 18px;
+      box-shadow: 0 14px 32px rgba(0, 0, 0, 0.45), inset 0 2px 0 rgba(255, 255, 255, 0.5);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      max-width: 100%;
+    }
+
+    /* 本体上部の溝デザイン */
+    .gb-top-bar {
+      width: 100%;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.64rem;
+      letter-spacing: 0.1em;
+      color: #696c72;
+      padding-bottom: 6px;
+      margin-bottom: 8px;
+      border-bottom: 2px solid var(--gb-body-shade);
+    }
+
+    /* 濃いグレーの液晶ベゼル */
+    .gb-bezel {
+      background-color: var(--gb-bezel);
+      border: 2px solid var(--gb-bezel-dark);
+      border-radius: 10px 10px 28px 10px;
+      padding: 10px 14px 12px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.35);
+    }
+
+    /* ベゼル上部の装飾ライン */
+    .bezel-header {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      margin-bottom: 8px;
+      font-size: 0.56rem;
+      letter-spacing: 0.08em;
+      color: #cfd3da;
+      white-space: nowrap;
+    }
+
+    .bezel-line {
+      flex: 1;
+      height: 4px;
+      border-top: 1px solid #9da3ad;
+      border-bottom: 1px solid #7f858f;
+    }
+
+    /* 電源ランプとCanvasを並べる領域 */
+    .screen-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    /* 赤い電源ランプ（BATTERY） */
+    .power-unit {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+      width: 24px;
+      flex-shrink: 0;
+    }
+
+    .power-led {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background-color: var(--gb-led-on);
+      border: 1px solid #351616;
+      box-shadow: 0 0 6px var(--gb-led-on);
+    }
+
+    .power-label {
+      font-size: 0.45rem;
+      letter-spacing: 0.04em;
+      color: #cfd3da;
+    }
+
+    /* 160x144 Canvasを収める液晶枠 */
+    .screen-frame {
+      border: 3px solid #2b2e33;
+      background-color: #9bbc0f;
+      line-height: 0;
+      box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.4);
+    }
+
+    /* 整数倍に拡大してもドットをくっきり保つ */
+    #game-canvas {
+      display: block;
+      image-rendering: pixelated;
+      image-rendering: crisp-edges;
+      cursor: pointer;
+      touch-action: none;
+    }
+
+    /* 液晶下のシリーズ・タイトルロゴ表示 */
+    .gb-brand {
+      width: 100%;
+      margin-top: 8px;
+      padding: 0 4px;
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      font-size: 0.78rem;
+      font-weight: bold;
+      letter-spacing: 0.12em;
+      color: var(--gb-text);
+    }
+
+    .gb-brand-sub {
+      font-size: 0.6rem;
+      letter-spacing: 0.08em;
+      opacity: 0.85;
+    }
+
+    /* 本体中段：十字キー装飾とA・Bボタン */
+    .gb-pad-area {
+      width: 100%;
+      margin-top: 12px;
+      padding: 0 8px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    /* 十字キー装飾 */
+    .dpad {
+      position: relative;
+      width: 56px;
+      height: 56px;
+      flex-shrink: 0;
+    }
+
+    .dpad-bar {
+      position: absolute;
+      background-color: #3a3d42;
+      border-radius: 3px;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.2), 0 2px 0 rgba(0, 0, 0, 0.28);
+    }
+
+    .dpad-v {
+      width: 18px;
+      height: 56px;
+      left: 19px;
+      top: 0;
+    }
+
+    .dpad-h {
+      width: 56px;
+      height: 18px;
+      left: 0;
+      top: 19px;
+    }
+
+    .dpad-center {
+      position: absolute;
+      width: 10px;
+      height: 10px;
+      left: 23px;
+      top: 23px;
+      border-radius: 50%;
+      background-color: #2c2f34;
+    }
+
+    /* A・Bボタン（初代GB風の斜め配置。Aボタンで湯もみ操作可能） */
+    .ab-cluster {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      background-color: rgba(0, 0, 0, 0.05);
+      padding: 6px 12px 8px;
+      border-radius: 999px;
+      transform: rotate(-18deg);
+      flex-shrink: 0;
+    }
+
+    .ab-unit {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 3px;
+    }
+
+    .ab-btn {
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      background-color: var(--gb-ab-btn);
+      border: 2px solid var(--gb-ab-dark);
+      box-shadow: inset 0 2px 2px rgba(255, 255, 255, 0.25), 0 3px 0 var(--gb-ab-dark);
+      cursor: pointer;
+      touch-action: manipulation;
+      transition: transform 0.05s, box-shadow 0.05s;
+    }
+
+    .ab-btn:active,
+    .ab-btn.is-pressed {
+      transform: translateY(2px);
+      box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.35), 0 1px 0 var(--gb-ab-dark);
+    }
+
+    .ab-label {
+      font-size: 0.64rem;
+      font-weight: bold;
+      letter-spacing: 0.08em;
+      color: var(--gb-text);
+    }
+
+    /* 本体下段：SELECT / START風システムボタン群（SOUND・START） */
+    .gb-system-buttons {
+      width: 100%;
+      margin-top: 14px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .gb-btn {
+      font-family: inherit;
+      font-size: 0.72rem;
+      font-weight: bold;
+      letter-spacing: 0.08em;
+      color: #f4f4ef;
+      background-color: var(--gb-pill-btn);
+      border: 2px solid var(--gb-pill-dark);
+      border-radius: 999px;
+      padding: 7px 14px;
+      cursor: pointer;
+      touch-action: manipulation;
+      box-shadow: 0 3px 0 var(--gb-pill-dark);
+      transition: transform 0.08s, box-shadow 0.08s;
+      white-space: nowrap;
+    }
+
+    .gb-btn:active {
+      transform: translateY(2px);
+      box-shadow: 0 1px 0 var(--gb-pill-dark);
+    }
+
+    .gb-btn.is-off {
+      background-color: #93979e;
+      color: #ecece6;
+    }
+
+    /* スピーカー穴のスリット装飾 */
+    .speaker-grill {
+      width: 100%;
+      margin-top: 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 0 6px;
+      gap: 8px;
+    }
+
+    .hint-text {
+      font-size: 0.64rem;
+      color: #5d6066;
+    }
+
+    .grill-slots {
+      display: flex;
+      gap: 5px;
+      transform: rotate(-24deg);
+      flex-shrink: 0;
+    }
+
+    .grill-slot {
+      width: 4px;
+      height: 16px;
+      border-radius: 999px;
+      background-color: #9d9e96;
+      box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.35);
+    }
+
+    /* スマホ幅でも整数倍Canvasとボタンが収まるよう調整 */
+    @media (max-width: 460px) {
+      body {
+        padding: 6px 4px;
+      }
+
+      .gb-shell {
+        padding: 10px 8px 14px;
+        border-radius: 14px 14px 36px 14px;
+      }
+
+      .gb-bezel {
+        padding: 8px 8px 10px;
+      }
+
+      .screen-row {
+        flex-direction: column;
+        gap: 6px;
+      }
+
+      .power-unit {
+        width: 100%;
+        flex-direction: row;
+        justify-content: flex-start;
+        gap: 5px;
+      }
+
+      .dpad {
+        width: 46px;
+        height: 46px;
+      }
+
+      .dpad-v {
+        width: 15px;
+        height: 46px;
+        left: 15.5px;
+      }
+
+      .dpad-h {
+        width: 46px;
+        height: 15px;
+        top: 15.5px;
+      }
+
+      .dpad-center {
+        width: 8px;
+        height: 8px;
+        left: 19px;
+        top: 19px;
+      }
+
+      .ab-btn {
+        width: 30px;
+        height: 30px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="gb-shell" aria-label="Pocket Japan Onsen Yumomi">
+    <div class="gb-top-bar">
+      <span>◀ OFF・ON ▶</span>
+      <span>POCKET JAPAN #02</span>
+    </div>
+
+    <div class="gb-bezel">
+      <div class="bezel-header" aria-hidden="true">
+        <span class="bezel-line"></span>
+        <span>DOT MATRIX WITH STEREO SOUND</span>
+        <span class="bezel-line"></span>
+      </div>
+
+      <div class="screen-row">
+        <div class="power-unit" aria-hidden="true">
+          <span class="power-led"></span>
+          <span class="power-label">BATT</span>
+        </div>
+
+        <!-- 内部解像度はゲームボーイ実機と同じ160x144に固定 -->
+        <div class="screen-frame">
+          <canvas
+            id="game-canvas"
+            width="160"
+            height="144"
+            aria-label="Onsen Yumomi Game Screen"
+          ></canvas>
+        </div>
+      </div>
+    </div>
+
+    <div class="gb-brand">
+      <span>POCKET JAPAN</span>
+      <span class="gb-brand-sub">ONSEN YUMOMI</span>
+    </div>
+
+    <!-- 十字キーとA・Bボタン（Aボタンで湯もみ操作可能） -->
+    <div class="gb-pad-area">
+      <div class="dpad" aria-hidden="true">
+        <div class="dpad-bar dpad-v"></div>
+        <div class="dpad-bar dpad-h"></div>
+        <div class="dpad-center"></div>
+      </div>
+
+      <div class="ab-cluster">
+        <div class="ab-unit">
+          <button id="btn-b" class="ab-btn" type="button" aria-label="B Button"></button>
+          <span class="ab-label">B</span>
+        </div>
+        <div class="ab-unit">
+          <button id="btn-a" class="ab-btn" type="button" aria-label="A Button Stir"></button>
+          <span class="ab-label">A</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- 音ON/OFF・スタート/リトライボタン -->
+    <div class="gb-system-buttons">
+      <button id="sound-btn" class="gb-btn" type="button" aria-pressed="true">SOUND: ON</button>
+      <button id="start-btn" class="gb-btn" type="button">START</button>
+    </div>
+
+    <div class="speaker-grill">
+      <span class="hint-text">TAP SCREEN OR [A] TO COOL!</span>
+      <div class="grill-slots" aria-hidden="true">
+        <span class="grill-slot"></span>
+        <span class="grill-slot"></span>
+        <span class="grill-slot"></span>
+        <span class="grill-slot"></span>
+        <span class="grill-slot"></span>
+      </div>
+    </div>
+  </main>
+
+  <script>
+    // ==============================
+    // 基本定数（解像度・GB4色・ゲームパラメータ）
+    // ==============================
+    const SCREEN_W = 160;
+    const SCREEN_H = 144;
+    const GAME_DURATION = 30;
+    const OPTIMAL_MIN = 38; // 適温ゾーン下限（%：約40℃）
+    const OPTIMAL_MAX = 62; // 適温ゾーン上限（%：約44℃）
+    const HIGH_SCORE_KEY = "day009_gb_yumomi_highscore";
+
+    // ゲーム画面内はこの4色のみを使用
+    const GB = {
+      LIGHTEST: "#9bbc0f", // 0: 一番明るい緑（背景・湯気ハイライト）
+      LIGHT:    "#8bac0f", // 1: やや明るい緑（お湯・木目）
+      DARK:     "#306230", // 2: 暗い緑（湯船・板・壁影）
+      DARKEST:  "#0f380f"  // 3: 最も暗い緑（文字・輪郭線）
+    };
+
+    const PALETTE_MAP = {
+      "0": GB.LIGHTEST,
+      "1": GB.LIGHT,
+      "2": GB.DARK,
+      "3": GB.DARKEST
+    };
+
+    // ==============================
+    // 3x5 ドットフォント定義（英語・記号）
+    // ==============================
+    const FONT_EN = {
+      "0": ["111", "101", "101", "101", "111"],
+      "1": ["010", "110", "010", "010", "111"],
+      "2": ["111", "001", "111", "100", "111"],
+      "3": ["111", "001", "111", "001", "111"],
+      "4": ["101", "101", "111", "001", "001"],
+      "5": ["111", "100", "111", "001", "111"],
+      "6": ["111", "100", "111", "101", "111"],
+      "7": ["111", "001", "001", "010", "010"],
+      "8": ["111", "101", "111", "101", "111"],
+      "9": ["111", "101", "111", "001", "111"],
+      "A": ["010", "101", "111", "101", "101"],
+      "B": ["110", "101", "110", "101", "110"],
+      "C": ["011", "100", "100", "100", "011"],
+      "D": ["110", "101", "101", "101", "110"],
+      "E": ["111", "100", "110", "100", "111"],
+      "F": ["111", "100", "110", "100", "100"],
+      "G": ["011", "100", "101", "101", "011"],
+      "H": ["101", "101", "111", "101", "101"],
+      "I": ["111", "010", "010", "010", "111"],
+      "J": ["001", "001", "001", "101", "010"],
+      "K": ["101", "101", "110", "101", "101"],
+      "L": ["100", "100", "100", "100", "111"],
+      "M": ["101", "111", "111", "101", "101"],
+      "N": ["110", "101", "101", "101", "101"],
+      "O": ["010", "101", "101", "101", "010"],
+      "P": ["110", "101", "110", "100", "100"],
+      "Q": ["010", "101", "101", "111", "011"],
+      "R": ["110", "101", "110", "101", "101"],
+      "S": ["011", "100", "010", "001", "110"],
+      "T": ["111", "010", "010", "010", "010"],
+      "U": ["101", "101", "101", "101", "111"],
+      "V": ["101", "101", "101", "101", "010"],
+      "W": ["101", "101", "111", "111", "101"],
+      "X": ["101", "101", "010", "101", "101"],
+      "Y": ["101", "101", "010", "010", "010"],
+      "Z": ["111", "001", "010", "100", "111"],
+      "!": ["010", "010", "010", "000", "010"],
+      ":": ["000", "010", "000", "010", "000"],
+      "+": ["000", "010", "111", "010", "000"],
+      "-": ["000", "000", "111", "000", "000"],
+      ".": ["000", "000", "000", "000", "010"],
+      "%": ["101", "001", "010", "100", "101"],
+      "(": ["010", "100", "100", "100", "010"],
+      ")": ["010", "001", "001", "001", "010"],
+      " ": ["000", "000", "000", "000", "000"]
+    };
+
+    // ==============================
+    // ドット絵スプライト定義（温泉マーク・湯もみ職人・湯桶）
+    // ==============================
+    const ONSEN_MARK = [
+      "...3...3...3...",
+      "..3...3...3....",
+      "...3...3...3...",
+      "....3...3...3..",
+      "...............",
+      "..33.......33..",
+      ".3..3333333..3.",
+      "3..3.......3..3",
+      ".33.........33.",
+      "...333333333..."
+    ];
+
+    // 鉢巻と法被を着た湯もみ職人（20x20ピクセル）
+    const WORKER_SPRITE = [
+      "......33333333......",
+      ".....3333333333.....",
+      "....300000000003....",
+      "....333333333333....",
+      "....300000000003....",
+      "....303000000303....",
+      "....300000000003....",
+      ".....3003333003.....",
+      "......30000003......",
+      ".....3333333333.....",
+      "...33223000032233...",
+      "..3222230330322223..",
+      ".322222300003222223.",
+      ".322122322223221223.",
+      ".322222322223222223.",
+      "..3322232222322233..",
+      "...30033222233003...",
+      "...30032222223003...",
+      "....33.333333.33....",
+      "...................."
+    ];
+
+    // 木の湯桶（14x10ピクセル）
+    const BUCKET_SPRITE = [
+      "..3333333333..",
+      ".300000000003.",
+      "31111111111113",
+      "33333333333333",
+      "32122122122123",
+      "32122122122123",
+      "33333333333333",
+      "32122122122123",
+      ".322222222223.",
+      "..3333333333.."
+    ];
+
+    // 結果画面内のドット風リトライボタン領域
+    const RETRY_RECT = { x: 38, y: 112, w: 84, h: 18 };
+
+    // DOM要素の取得
+    const canvas = document.getElementById("game-canvas");
+    const ctx = canvas.getContext("2d");
+    const soundBtn = document.getElementById("sound-btn");
+    const startBtn = document.getElementById("start-btn");
+    const btnA = document.getElementById("btn-a");
+    const btnB = document.getElementById("btn-b");
+
+    // ゲーム状態管理
+    let gameState = "title"; // "title" | "playing" | "result"
+    let score = 0;
+    let highScore = loadHighScore();
+    let isNewBest = false;
+    let timeLeft = GAME_DURATION;
+    let optimalSeconds = 0;
+
+    // 湯温・湯もみ演出状態
+    let temp = 62;           // 0〜100（時間経過で上昇し、湯もみで低下する）
+    let stirDir = 1;         // 板の振り向き（-1: 左 / 1: 右）
+    let boardAngle = 0;      // 湯もみ板の傾き（-1〜1）
+    let boardTarget = 0;     // 目標の傾き
+    let stirEnergy = 0;      // かき混ぜ直後の波・勢い
+    let scoreTickAcc = 0;    // 適温中の加点タイマー
+    let keepSoundAcc = 0;    // 適温キープ音のタイマー
+    let keepStep = 0;        // 適温キープ音のメロディステップ
+    let blinkTimer = 0;
+    let resultGuardTimer = 0;
+    let lastTimestamp = 0;
+
+    // 湯気・水しぶき・ポップアップ
+    let splashes = [];
+    let popups = [];
+    const steams = [
+      { x: 30, y: 78, phase: 0.0 },
+      { x: 56, y: 74, phase: 1.4 },
+      { x: 82, y: 76, phase: 2.7 },
+      { x: 108, y: 75, phase: 4.1 },
+      { x: 132, y: 78, phase: 5.3 }
+    ];
+
+    // 音声管理（Web Audio API・矩形波）
+    let soundEnabled = true;
+    let audioCtx = null;
+
+    // ハイスコアをlocalStorageから読み込む
+    function loadHighScore() {
+      try {
+        const saved = Number(localStorage.getItem(HIGH_SCORE_KEY));
+        return Number.isFinite(saved) && saved > 0 ? saved : 0;
+      } catch (e) {
+        return 0;
+      }
+    }
+
+    // ハイスコアをlocalStorageへ保存する
+    function saveHighScore(value) {
+      try {
+        localStorage.setItem(HIGH_SCORE_KEY, String(value));
+      } catch (e) {}
+    }
+
+    // 画面幅・高さに収まる最大の整数倍スケール（1x〜3x）でCanvasを拡大表示
+    function updateCanvasScale() {
+      const isNarrow = window.innerWidth <= 460;
+      const horizMargin = isNarrow ? 34 : 96;
+      const vertMargin = isNarrow ? 250 : 270;
+      const maxByWidth = Math.floor((window.innerWidth - horizMargin) / SCREEN_W);
+      const maxByHeight = Math.floor((window.innerHeight - vertMargin) / SCREEN_H);
+      const scale = Math.max(1, Math.min(3, maxByWidth, maxByHeight));
+
+      canvas.style.width = `${SCREEN_W * scale}px`;
+      canvas.style.height = `${SCREEN_H * scale}px`;
+    }
+
+    // ==============================
+    // Web Audio API（矩形波サウンド）
+    // ==============================
+    function ensureAudioContext() {
+      if (!soundEnabled) return null;
+      try {
+        if (!audioCtx) {
+          const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+          audioCtx = new AudioContextClass();
+        }
+        if (audioCtx.state === "suspended") {
+          audioCtx.resume();
+        }
+        return audioCtx;
+      } catch (e) {
+        return null;
+      }
+    }
+
+    // 指定した周波数と長さの矩形波ノートを予約再生する
+    function playSquareTone(freq, startOffset, duration, volume = 0.08) {
+      const ac = ensureAudioContext();
+      if (!ac) return;
+
+      const now = ac.currentTime + startOffset;
+      const osc = ac.createOscillator();
+      const gain = ac.createGain();
+
+      osc.type = "square";
+      osc.frequency.setValueAtTime(freq, now);
+
+      gain.gain.setValueAtTime(volume, now);
+      gain.gain.setValueAtTime(volume, now + Math.max(0.01, duration - 0.012));
+      gain.gain.linearRampToValueAtTime(0.0001, now + duration);
+
+      osc.connect(gain);
+      gain.connect(ac.destination);
+      osc.start(now);
+      osc.stop(now + duration + 0.01);
+    }
+
+    // 開始音（明るい上昇アルペジオ）
+    function playStartSound() {
+      playSquareTone(523.25, 0.00, 0.07, 0.08);
+      playSquareTone(659.25, 0.07, 0.07, 0.08);
+      playSquareTone(783.99, 0.14, 0.07, 0.08);
+      playSquareTone(1046.5, 0.21, 0.15, 0.09);
+    }
+
+    // かき混ぜ音（板で湯をかくザブッとした短い2連矩形波）
+    function playStirSound() {
+      const baseFreq = stirDir > 0 ? 290 : 330;
+      playSquareTone(baseFreq, 0.00, 0.032, 0.075);
+      playSquareTone(baseFreq * 1.45, 0.028, 0.038, 0.065);
+    }
+
+    // 適温キープ中の軽快なビープ音
+    function playOptimalTickSound() {
+      const notes = [880, 987.77, 1046.5, 987.77];
+      const freq = notes[keepStep % notes.length];
+      keepStep += 1;
+      playSquareTone(freq, 0.00, 0.045, 0.05);
+    }
+
+    // 終了音（タイムアップの下降フレーズ）
+    function playEndSound() {
+      playSquareTone(783.99, 0.00, 0.10, 0.09);
+      playSquareTone(659.25, 0.11, 0.10, 0.09);
+      playSquareTone(523.25, 0.22, 0.10, 0.09);
+      playSquareTone(392.00, 0.33, 0.28, 0.09);
+    }
+
+    // ==============================
+    // ドット文字・スプライト描画ユーティリティ
+    // ==============================
+    function measurePixelText(text, scale = 1) {
+      const len = String(text).length;
+      return len > 0 ? len * 4 * scale - scale : 0;
+    }
+
+    function drawPixelText(text, x, y, color, scale = 1, align = "left") {
+      const upper = String(text).toUpperCase();
+      const charStep = 4 * scale;
+      const totalWidth = measurePixelText(upper, scale);
+
+      let startX = Math.round(x);
+      if (align === "center") {
+        startX = Math.round(x - totalWidth / 2);
+      } else if (align === "right") {
+        startX = Math.round(x - totalWidth);
+      }
+      const startY = Math.round(y);
+
+      ctx.fillStyle = color;
+      for (let i = 0; i < upper.length; i += 1) {
+        const glyph = FONT_EN[upper[i]] || FONT_EN[" "];
+        const gx = startX + i * charStep;
+        for (let row = 0; row < 5; row += 1) {
+          for (let col = 0; col < 3; col += 1) {
+            if (glyph[row][col] === "1") {
+              ctx.fillRect(gx + col * scale, startY + row * scale, scale, scale);
+            }
+          }
+        }
+      }
+    }
+
+    // 文字列配列で定義したドットスプライトを整数座標で描画
+    function drawSprite(sprite, x, y) {
+      const startX = Math.round(x);
+      const startY = Math.round(y);
+      for (let row = 0; row < sprite.length; row += 1) {
+        const line = sprite[row];
+        for (let col = 0; col < line.length; col += 1) {
+          const ch = line[col];
+          if (ch === ".") continue;
+          ctx.fillStyle = PALETTE_MAP[ch];
+          ctx.fillRect(startX + col, startY + row, 1, 1);
+        }
+      }
+    }
+
+    // ドット線分（ブレゼンハム法）で湯もみ板の輪郭をくっきり描く
+    function drawPixelLine(x0, y0, x1, y1, color) {
+      let ix0 = Math.round(x0);
+      let iy0 = Math.round(y0);
+      const ix1 = Math.round(x1);
+      const iy1 = Math.round(y1);
+      const dx = Math.abs(ix1 - ix0);
+      const dy = Math.abs(iy1 - iy0);
+      const sx = ix0 < ix1 ? 1 : -1;
+      const sy = iy0 < iy1 ? 1 : -1;
+      let err = dx - dy;
+
+      ctx.fillStyle = color;
+      while (true) {
+        ctx.fillRect(ix0, iy0, 1, 1);
+        if (ix0 === ix1 && iy0 === iy1) break;
+        const e2 = err * 2;
+        if (e2 > -dy) {
+          err -= dy;
+          ix0 += sx;
+        }
+        if (e2 < dx) {
+          err += dx;
+          iy0 += sy;
+        }
+      }
+    }
+
+    // 現在の湯温状態を返す（"cold" / "good" / "hot"）
+    function getTempState() {
+      if (temp < OPTIMAL_MIN) return "cold";
+      if (temp > OPTIMAL_MAX) return "hot";
+      return "good";
+    }
+
+    // ==============================
+    // ゲーム画面描画（すべてGB4色・160x144）
+    // ==============================
+    // 画面上部のスコア＆残り時間HUD（Y: 0..13）
+    function drawHud() {
+      ctx.fillStyle = GB.DARKEST;
+      ctx.fillRect(0, 0, SCREEN_W, 13);
+
+      const scoreText = `SC:${String(score).padStart(4, "0")}`;
+      drawPixelText(scoreText, 4, 4, GB.LIGHTEST, 1, "left");
+
+      const remainSec = Math.ceil(Math.max(0, timeLeft));
+      const timeText = `TM:${String(remainSec).padStart(2, "0")}`;
+      const isUrgent = gameState === "playing" && remainSec <= 5 && Math.floor(blinkTimer * 6) % 2 === 0;
+      if (isUrgent) {
+        const badgeW = measurePixelText(timeText, 1) + 4;
+        ctx.fillStyle = GB.LIGHTEST;
+        ctx.fillRect(SCREEN_W - badgeW - 2, 2, badgeW, 9);
+        drawPixelText(timeText, SCREEN_W - 4, 4, GB.DARKEST, 1, "right");
+      } else {
+        drawPixelText(timeText, SCREEN_W - 4, 4, GB.LIGHTEST, 1, "right");
+      }
+    }
+
+    // 湯温ゲージと現在状態ラベル（Y: 13..37）
+    function drawTempGauge() {
+      const state = getTempState();
+
+      // ゲージエリア背景
+      ctx.fillStyle = GB.LIGHT;
+      ctx.fillRect(0, 13, SCREEN_W, 24);
+      ctx.fillStyle = GB.DARKEST;
+      ctx.fillRect(0, 36, SCREEN_W, 1);
+
+      // 左上ラベルと中央の状態バッジ
+      drawPixelText("TEMP", 4, 17, GB.DARKEST, 1, "left");
+
+      let statusText = "GOOD!";
+      if (state === "cold") statusText = "COOL";
+      if (state === "hot") statusText = "HOT!";
+
+      const isOptimalBlink = state === "good" && Math.floor(blinkTimer * 8) % 2 === 0;
+      const isHotBlink = state === "hot" && Math.floor(blinkTimer * 10) % 2 === 0;
+      const badgeW = measurePixelText(statusText, 1) + 8;
+      const badgeX = Math.round(SCREEN_W / 2 - badgeW / 2);
+
+      if (state === "good") {
+        ctx.fillStyle = isOptimalBlink ? GB.DARKEST : GB.DARK;
+        ctx.fillRect(badgeX, 15, badgeW, 9);
+        drawPixelText(statusText, SCREEN_W / 2, 17, GB.LIGHTEST, 1, "center");
+      } else if (state === "hot") {
+        ctx.fillStyle = isHotBlink ? GB.DARKEST : GB.LIGHTEST;
+        ctx.fillRect(badgeX, 15, badgeW, 9);
+        drawPixelText(statusText, SCREEN_W / 2, 17, isHotBlink ? GB.LIGHTEST : GB.DARKEST, 1, "center");
+      } else {
+        ctx.fillStyle = GB.LIGHTEST;
+        ctx.fillRect(badgeX, 15, badgeW, 9);
+        drawPixelText(statusText, SCREEN_W / 2, 17, GB.DARK, 1, "center");
+      }
+
+      // 温度数値表示（32〜52℃に換算：適温ゾーンは40〜44℃）
+      const displayDeg = Math.round(32 + (temp / 100) * 20);
+      drawPixelText(`${displayDeg}C`, SCREEN_W - 4, 17, GB.DARKEST, 1, "right");
+
+      // 横長ゲージ本体（X: 6..154, Y: 26..34）
+      const gx = 6;
+      const gy = 26;
+      const gw = 148;
+      const gh = 8;
+      const innerW = gw - 2;
+
+      // ゲージ外枠と下地
+      ctx.fillStyle = GB.DARKEST;
+      ctx.fillRect(gx, gy, gw, gh);
+      ctx.fillStyle = GB.LIGHTEST;
+      ctx.fillRect(gx + 1, gy + 1, innerW, gh - 2);
+
+      // 適温ゾーン（中央の帯）を薄い緑＋上下ドット目盛りで明示
+      const zoneStartX = gx + 1 + Math.round((OPTIMAL_MIN / 100) * innerW);
+      const zoneEndX = gx + 1 + Math.round((OPTIMAL_MAX / 100) * innerW);
+      const zoneW = zoneEndX - zoneStartX;
+      ctx.fillStyle = GB.LIGHT;
+      ctx.fillRect(zoneStartX, gy + 1, zoneW, gh - 2);
+
+      // 適温ゾーンの上下境界マーク
+      ctx.fillStyle = GB.DARKEST;
+      ctx.fillRect(zoneStartX, gy - 1, 1, gh + 2);
+      ctx.fillRect(zoneEndX, gy - 1, 1, gh + 2);
+
+      // 現在の湯温バー
+      const fillW = Math.round((temp / 100) * innerW);
+      ctx.fillStyle = state === "good" ? GB.DARKEST : GB.DARK;
+      if (fillW > 0) {
+        ctx.fillRect(gx + 1, gy + 2, fillW, gh - 4);
+      }
+
+      // 現在位置のインジケータ針
+      const needleX = Math.max(gx + 1, Math.min(gx + innerW - 1, gx + 1 + fillW));
+      ctx.fillStyle = GB.DARKEST;
+      ctx.fillRect(needleX - 1, gy, 3, gh);
+      ctx.fillStyle = GB.LIGHTEST;
+      ctx.fillRect(needleX, gy + 1, 1, gh - 2);
+    }
+
+    // 温泉の背景（木壁・のれん・湯桶）・湯船・職人・湯もみ板を描く
+    function drawOnsenScene() {
+      const state = getTempState();
+
+      // 浴場の木壁（Y: 37..86）
+      ctx.fillStyle = GB.LIGHTEST;
+      ctx.fillRect(0, 37, SCREEN_W, 50);
+
+      // 横板の木目ライン
+      ctx.fillStyle = GB.LIGHT;
+      for (let wy = 44; wy < 86; wy += 9) {
+        ctx.fillRect(0, wy, SCREEN_W, 1);
+      }
+
+      // 左上の小さな温泉のれん（♨マーク付き）
+      ctx.fillStyle = GB.DARK;
+      ctx.fillRect(8, 37, 26, 20);
+      ctx.fillStyle = GB.DARKEST;
+      ctx.fillRect(8, 56, 26, 1);
+      ctx.fillRect(20, 49, 2, 8);
+      ctx.fillStyle = GB.LIGHTEST;
+      ctx.fillRect(11, 40, 20, 13);
+      drawSprite(ONSEN_MARK, 13, 41);
+
+      // 床の石タイル境界
+      ctx.fillStyle = GB.DARK;
+      ctx.fillRect(0, 84, SCREEN_W, 3);
+      ctx.fillStyle = GB.LIGHT;
+      ctx.fillRect(0, 87, SCREEN_W, 57);
+
+      // 湯もみ職人（湯船の奥中央に立ち、かき混ぜに合わせて左右に揺れる）
+      const workerShiftX = Math.round(boardAngle * 4);
+      const workerBobY = stirEnergy > 0.15 ? 1 : 0;
+      const workerX = 70 + workerShiftX;
+      const workerY = 66 + workerBobY;
+      drawSprite(WORKER_SPRITE, workerX, workerY);
+
+      // 檜風呂（湯船）の外枠（奥フチ）
+      ctx.fillStyle = GB.DARKEST;
+      ctx.fillRect(10, 84, 140, 52);
+      ctx.fillStyle = GB.DARK;
+      ctx.fillRect(11, 85, 138, 50);
+
+      // 湯船上辺の木枠ハイライト
+      ctx.fillStyle = GB.LIGHT;
+      ctx.fillRect(12, 86, 136, 3);
+
+      // お湯エリア（X: 16..144, Y: 90..124）
+      const waterX = 16;
+      const waterY = 90;
+      const waterW = 128;
+      const waterH = 34;
+
+      ctx.fillStyle = GB.DARKEST;
+      ctx.fillRect(waterX - 1, waterY - 1, waterW + 2, waterH + 2);
+      ctx.fillStyle = GB.LIGHT;
+      ctx.fillRect(waterX, waterY, waterW, waterH);
+
+      // 湯面の波模様（かき混ぜの勢いに応じて振幅・速度が増す）
+      const waveAmp = 1 + stirEnergy * 2.5;
+      const waveSpeed = 4 + stirEnergy * 10;
+      for (let row = 0; row < 3; row += 1) {
+        const baseY = waterY + 6 + row * 10;
+        for (let wx = waterX + 4; wx < waterX + waterW - 6; wx += 14) {
+          const offset = Math.round(Math.sin(blinkTimer * waveSpeed + wx * 0.15 + row) * waveAmp);
+          ctx.fillStyle = row % 2 === 0 ? GB.LIGHTEST : GB.DARK;
+          ctx.fillRect(wx + offset, baseY, 8, 1);
+          ctx.fillRect(wx + offset + 2, baseY + 1, 4, 1);
+        }
+      }
+
+      // 熱すぎるときはお湯にボコボコ泡ドットを描画
+      if (state === "hot") {
+        for (let i = 0; i < 6; i += 1) {
+          const bx = waterX + 12 + ((i * 23 + Math.floor(blinkTimer * 25)) % (waterW - 24));
+          const by = waterY + 6 + ((i * 11 + Math.floor(blinkTimer * 18)) % (waterH - 12));
+          ctx.fillStyle = GB.LIGHTEST;
+          ctx.fillRect(bx, by, 3, 3);
+          ctx.fillStyle = GB.DARKEST;
+          ctx.fillRect(bx + 1, by + 1, 1, 1);
+        }
+      }
+
+      // 湯もみ板（職人の手元から湯船の中へ伸びる長い木板）
+      const topX = 80 + Math.round(boardAngle * 8);
+      const topY = 80 + workerBobY;
+      const bottomX = 80 + Math.round(boardAngle * 34);
+      const bottomY = 117;
+
+      // 板の幅（8px）を平行ラインで立体的にドット描画
+      for (let w = -4; w <= 4; w += 1) {
+        let col = GB.LIGHTEST;
+        if (w === -4 || w === 4) col = GB.DARKEST;
+        else if (w === -3 || w === 3) col = GB.DARK;
+        else if (w === 0) col = GB.LIGHT;
+        drawPixelLine(topX + w, topY, bottomX + w, bottomY, col);
+      }
+      drawPixelLine(topX - 4, topY, topX + 4, topY, GB.DARKEST);
+      drawPixelLine(bottomX - 4, bottomY, bottomX + 4, bottomY, GB.DARKEST);
+
+      // 板が湯を切る位置に白い波しぶきラインを描画
+      ctx.fillStyle = GB.LIGHTEST;
+      ctx.fillRect(bottomX - 8, bottomY - 1, 16, 2);
+      ctx.fillStyle = GB.DARKEST;
+      ctx.fillRect(bottomX - 7, bottomY + 1, 14, 1);
+
+      // 職人の両手（板を握るドット表現）
+      ctx.fillStyle = GB.DARKEST;
+      ctx.fillRect(topX - 6, topY + 2, 13, 5);
+      ctx.fillStyle = GB.LIGHTEST;
+      ctx.fillRect(topX - 5, topY + 3, 4, 3);
+      ctx.fillRect(topX + 2, topY + 3, 4, 3);
+
+      // 湯船の手前側の木枠（湯もみ板より手前に重ねて奥行きを出す）
+      ctx.fillStyle = GB.DARK;
+      ctx.fillRect(11, 125, 138, 10);
+      ctx.fillStyle = GB.LIGHT;
+      ctx.fillRect(12, 126, 136, 2);
+      ctx.fillStyle = GB.DARKEST;
+      ctx.fillRect(10, 124, 140, 1);
+      ctx.fillRect(10, 135, 140, 1);
+
+      // 木枠の縦板つなぎ目
+      for (let px = 26; px < 146; px += 18) {
+        ctx.fillStyle = GB.DARKEST;
+        ctx.fillRect(px, 125, 1, 10);
+      }
+
+      // 湯船の右下に置かれた木製湯桶
+      drawSprite(BUCKET_SPRITE, 138, 129);
+
+      // 立ち昇る湯気（温度が高いほど量と勢いが増す）
+      const steamCount = state === "cold" ? 2 : state === "good" ? 4 : 5;
+      for (let i = 0; i < steamCount; i += 1) {
+        const s = steams[i];
+        const speed = state === "hot" ? 2.8 : 1.5;
+        const cycle = (blinkTimer * speed + s.phase) % 1;
+        const sy = Math.round(92 - cycle * 32);
+        const sx = Math.round(s.x + Math.sin(blinkTimer * 4 + s.phase) * 3);
+        const steamColor = state === "hot" && i % 2 === 0 ? GB.DARK : GB.LIGHTEST;
+
+        ctx.fillStyle = steamColor;
+        ctx.fillRect(sx, sy, 2, 4);
+        ctx.fillRect(sx + 1, sy - 3, 2, 3);
+        if (state !== "cold") {
+          ctx.fillRect(sx - 1, sy - 6, 2, 2);
+        }
+      }
+
+      // 適温キープ中のキラキラ演出
+      if (state === "good" && gameState === "playing") {
+        const phase = Math.floor(blinkTimer * 6) % 2;
+        const stars = phase === 0 ? [[26, 98], [134, 106]] : [[32, 110], [128, 96]];
+        stars.forEach(([sx, sy]) => {
+          ctx.fillStyle = GB.DARKEST;
+          ctx.fillRect(sx, sy - 2, 1, 5);
+          ctx.fillRect(sx - 2, sy, 5, 1);
+          ctx.fillStyle = GB.LIGHTEST;
+          ctx.fillRect(sx, sy, 1, 1);
+        });
+      }
+
+      // かき混ぜたときの水しぶきパーティクル
+      splashes.forEach((sp) => {
+        ctx.fillStyle = sp.dark ? GB.DARKEST : GB.LIGHTEST;
+        ctx.fillRect(Math.round(sp.x), Math.round(sp.y), 2, 2);
+      });
+
+      // スコアポップアップ
+      popups.forEach((p) => {
+        const py = Math.round(p.y);
+        const pw = measurePixelText(p.text, 1) + 4;
+        ctx.fillStyle = GB.LIGHTEST;
+        ctx.fillRect(Math.round(p.x - pw / 2), py - 1, pw, 7);
+        drawPixelText(p.text, p.x, py, GB.DARKEST, 1, "center");
+      });
+    }
+
+    // タイトル画面を描画
+    function drawTitleScreen() {
+      ctx.fillStyle = GB.LIGHTEST;
+      ctx.fillRect(0, 0, SCREEN_W, SCREEN_H);
+
+      // 外枠フレーム
+      ctx.fillStyle = GB.DARK;
+      ctx.fillRect(3, 3, SCREEN_W - 6, SCREEN_H - 6);
+      ctx.fillStyle = GB.LIGHTEST;
+      ctx.fillRect(5, 5, SCREEN_W - 10, SCREEN_H - 10);
+      ctx.fillStyle = GB.DARKEST;
+      ctx.fillRect(7, 7, SCREEN_W - 14, SCREEN_H - 14);
+      ctx.fillStyle = GB.LIGHTEST;
+      ctx.fillRect(8, 8, SCREEN_W - 16, SCREEN_H - 16);
+
+      // タイトルバナー
+      ctx.fillStyle = GB.DARKEST;
+      ctx.fillRect(12, 12, 136, 34);
+      drawPixelText("ONSEN YUMOMI", SCREEN_W / 2, 16, GB.LIGHTEST, 2, "center");
+      drawPixelText("POCKET JAPAN 02", SCREEN_W / 2, 34, GB.LIGHT, 1, "center");
+
+      // 中央イラスト：湯船と揺れる湯もみ板＋温泉マーク
+      ctx.fillStyle = GB.DARK;
+      ctx.fillRect(42, 68, 76, 18);
+      ctx.fillStyle = GB.LIGHT;
+      ctx.fillRect(45, 70, 70, 12);
+      const demoSwing = Math.round(Math.sin(blinkTimer * 5) * 10);
+      drawPixelLine(80, 54, 80 + demoSwing, 79, GB.DARKEST);
+      drawPixelLine(81, 54, 81 + demoSwing, 79, GB.LIGHTEST);
+      drawPixelLine(82, 54, 82 + demoSwing, 79, GB.DARKEST);
+
+      drawSprite(ONSEN_MARK, 18, 60);
+      drawSprite(BUCKET_SPRITE, 126, 74);
+
+      // ハイスコアとルール説明
+      drawPixelText(
+        `BEST: ${String(highScore).padStart(4, "0")}`,
+        SCREEN_W / 2,
+        92,
+        GB.DARKEST,
+        1,
+        "center"
+      );
+      drawPixelText("STIR TO COOL THE BATH!", SCREEN_W / 2, 103, GB.DARK, 1, "center");
+
+      // 点滅するスタート案内
+      if (Math.floor(blinkTimer * 2.5) % 2 === 0) {
+        ctx.fillStyle = GB.DARKEST;
+        ctx.fillRect(16, 114, 128, 16);
+        drawPixelText("TAP OR PRESS A!", SCREEN_W / 2, 120, GB.LIGHTEST, 1, "center");
+      }
+    }
+
+    // ランク判定（スコアに応じてS〜C）
+    function getRank(finalScore) {
+      if (finalScore >= 2400) return "S";
+      if (finalScore >= 1800) return "A";
+      if (finalScore >= 1100) return "B";
+      return "C";
+    }
+
+    // 時間切れ時の結果オーバーレイを描画
+    function drawResultOverlay() {
+      ctx.fillStyle = GB.DARKEST;
+      ctx.fillRect(12, 18, 136, 118);
+      ctx.fillStyle = GB.LIGHT;
+      ctx.fillRect(14, 20, 132, 114);
+      ctx.fillStyle = GB.LIGHTEST;
+      ctx.fillRect(16, 22, 128, 110);
+
+      // 見出し
+      ctx.fillStyle = GB.DARKEST;
+      ctx.fillRect(22, 27, 116, 18);
+      drawPixelText("TIME UP!", SCREEN_W / 2, 31, GB.LIGHTEST, 2, "center");
+
+      // スコア・適温キープ秒数・ハイスコア
+      const keepRate = Math.min(100, Math.round((optimalSeconds / GAME_DURATION) * 100));
+      drawPixelText(`SCORE: ${String(score).padStart(4, "0")}`, 24, 53, GB.DARKEST, 1, "left");
+      drawPixelText(`KEEP : ${optimalSeconds.toFixed(1)}S (${keepRate}%)`, 24, 65, GB.DARK, 1, "left");
+      drawPixelText(`BEST : ${String(highScore).padStart(4, "0")}`, 24, 77, GB.DARK, 1, "left");
+
+      if (isNewBest) {
+        drawPixelText("NEW!", 138, 77, GB.DARKEST, 1, "right");
+      }
+
+      // ランク表示（S〜C）
+      drawPixelText("RANK", 24, 93, GB.DARKEST, 1, "left");
+      ctx.fillStyle = GB.DARKEST;
+      ctx.fillRect(70, 88, 22, 16);
+      drawPixelText(getRank(score), 81, 91, GB.LIGHTEST, 2, "center");
+
+      // 画面内リトライボタン
+      ctx.fillStyle = GB.DARKEST;
+      ctx.fillRect(RETRY_RECT.x, RETRY_RECT.y, RETRY_RECT.w, RETRY_RECT.h);
+      ctx.fillStyle = GB.DARK;
+      ctx.fillRect(RETRY_RECT.x + 1, RETRY_RECT.y + 1, RETRY_RECT.w - 2, RETRY_RECT.h - 2);
+      ctx.fillStyle = GB.DARKEST;
+      ctx.fillRect(RETRY_RECT.x + 2, RETRY_RECT.y + 2, RETRY_RECT.w - 4, RETRY_RECT.h - 4);
+      drawPixelText("RETRY", SCREEN_W / 2, RETRY_RECT.y + 7, GB.LIGHTEST, 1, "center");
+    }
+
+    // ==============================
+    // ゲーム進行ロジック
+    // ==============================
+    function startGame() {
+      ensureAudioContext();
+      gameState = "playing";
+      score = 0;
+      optimalSeconds = 0;
+      isNewBest = false;
+      timeLeft = GAME_DURATION;
+      temp = 62; // 適温上限付近から開始し、熱くなる前に湯もみで冷ますリズムを作る
+      stirDir = 1;
+      boardAngle = 0;
+      boardTarget = 0;
+      stirEnergy = 0;
+      scoreTickAcc = 0;
+      keepSoundAcc = 0;
+      keepStep = 0;
+      resultGuardTimer = 0;
+      splashes = [];
+      popups = [];
+
+      startBtn.textContent = "RETRY";
+      playStartSound();
+    }
+
+    function finishGame() {
+      timeLeft = 0;
+      gameState = "result";
+      resultGuardTimer = 0.45; // 終了直後の連打による誤リトライを防止
+      isNewBest = false;
+      if (score > highScore) {
+        highScore = score;
+        isNewBest = true;
+        saveHighScore(highScore);
+      }
+      playEndSound();
+    }
+
+    // 湯を1回かき混ぜて温度を下げる処理（Aボタン・画面タップ・キーボード共通）
+    function performStir() {
+      if (gameState === "title") {
+        startGame();
+        return;
+      }
+      if (gameState === "result") {
+        if (resultGuardTimer <= 0) startGame();
+        return;
+      }
+
+      // 湯もみで湯温を下げる（連打しすぎるとぬるくなりすぎるバランス）
+      temp = Math.max(0, temp - 7.2);
+
+      // 板を左右交互に大きくスイング
+      stirDir *= -1;
+      boardTarget = stirDir;
+      stirEnergy = 1;
+
+      // 水しぶきドットを生成
+      const originX = 80 + stirDir * 24;
+      for (let i = 0; i < 5; i += 1) {
+        splashes.push({
+          x: originX + (Math.random() - 0.5) * 10,
+          y: 112 + (Math.random() - 0.5) * 4,
+          vx: stirDir * (14 + Math.random() * 24) + (Math.random() - 0.5) * 16,
+          vy: -(24 + Math.random() * 26),
+          life: 0.35 + Math.random() * 0.2,
+          dark: i % 2 === 0
+        });
+      }
+
+      playStirSound();
+    }
+
+    // 毎フレームの状態更新
+    function update(dt) {
+      blinkTimer += dt;
+
+      if (gameState === "result") {
+        if (resultGuardTimer > 0) {
+          resultGuardTimer = Math.max(0, resultGuardTimer - dt);
+        }
+        return;
+      }
+
+      if (gameState !== "playing") return;
+
+      // 残り時間のカウントダウン
+      timeLeft -= dt;
+      if (timeLeft <= 0) {
+        finishGame();
+        return;
+      }
+
+      // 熱い源泉が流れ込むイメージで時間経過とともに湯温が上昇（後半ほど熱くなりやすい）
+      const elapsedRatio = 1 - timeLeft / GAME_DURATION;
+      const heatingRate = 18.5 + elapsedRatio * 4.5;
+      temp = Math.min(100, temp + heatingRate * dt);
+
+      // 適温ゾーンに入っている間だけ得点加算＆キープ音を鳴らす
+      if (getTempState() === "good") {
+        optimalSeconds += dt;
+        scoreTickAcc += dt;
+        keepSoundAcc += dt;
+
+        while (scoreTickAcc >= 0.1) {
+          scoreTickAcc -= 0.1;
+          score += 10;
+          if (score % 50 === 0) {
+            popups.push({
+              text: "+50",
+              x: 80 + (Math.random() - 0.5) * 44,
+              y: 94,
+              timer: 0.45
+            });
+          }
+        }
+
+        if (keepSoundAcc >= 0.24) {
+          keepSoundAcc -= 0.24;
+          playOptimalTickSound();
+        }
+      } else {
+        scoreTickAcc = 0;
+        keepSoundAcc = 0;
+      }
+
+      // 湯もみ板の角度と勢いを滑らかに減衰
+      boardAngle += (boardTarget - boardAngle) * Math.min(1, dt * 16);
+      boardTarget *= Math.max(0, 1 - dt * 2.4);
+      stirEnergy = Math.max(0, stirEnergy - dt * 2.8);
+
+      // 水しぶきパーティクル更新
+      splashes.forEach((sp) => {
+        sp.x += sp.vx * dt;
+        sp.y += sp.vy * dt;
+        sp.vy += 120 * dt;
+        sp.life -= dt;
+      });
+      splashes = splashes.filter((sp) => sp.life > 0);
+
+      // 得点ポップアップ更新
+      popups.forEach((p) => {
+        p.y -= 18 * dt;
+        p.timer -= dt;
+      });
+      popups = popups.filter((p) => p.timer > 0);
+    }
+
+    // 1フレーム分の描画処理
+    function render() {
+      if (gameState === "title") {
+        drawTitleScreen();
+        return;
+      }
+
+      drawOnsenScene();
+      drawTempGauge();
+      drawHud();
+
+      if (gameState === "result") {
+        drawResultOverlay();
+      }
+    }
+
+    // メインループ
+    function gameLoop(timestamp) {
+      if (!lastTimestamp) lastTimestamp = timestamp;
+      const dt = Math.min(0.05, (timestamp - lastTimestamp) / 1000);
+      lastTimestamp = timestamp;
+
+      update(dt);
+      render();
+      requestAnimationFrame(gameLoop);
+    }
+
+    // ==============================
+    // 入力イベント（画面タップ・本体Aボタン・キーボード）
+    // ==============================
+    canvas.addEventListener("pointerdown", (event) => {
+      if (event.pointerType === "mouse" && event.button !== 0) return;
+
+      const rect = canvas.getBoundingClientRect();
+      const x = ((event.clientX - rect.left) / rect.width) * SCREEN_W;
+      const y = ((event.clientY - rect.top) / rect.height) * SCREEN_H;
+
+      if (gameState === "result") {
+        if (resultGuardTimer > 0) return;
+        const inRetry =
+          x >= RETRY_RECT.x &&
+          x <= RETRY_RECT.x + RETRY_RECT.w &&
+          y >= RETRY_RECT.y &&
+          y <= RETRY_RECT.y + RETRY_RECT.h;
+        if (inRetry) {
+          startGame();
+        }
+        return;
+      }
+
+      performStir();
+    });
+
+    // 本体のAボタン（押下時すぐ反応して連打しやすくする）
+    btnA.addEventListener("pointerdown", (event) => {
+      if (event.pointerType === "mouse" && event.button !== 0) return;
+      event.preventDefault();
+      btnA.classList.add("is-pressed");
+      performStir();
+    });
+
+    const releaseBtnA = () => btnA.classList.remove("is-pressed");
+    btnA.addEventListener("pointerup", releaseBtnA);
+    btnA.addEventListener("pointerleave", releaseBtnA);
+    btnA.addEventListener("pointercancel", releaseBtnA);
+
+    // 本体のBボタン（結果画面ではリトライ）
+    btnB.addEventListener("pointerdown", (event) => {
+      if (event.pointerType === "mouse" && event.button !== 0) return;
+      event.preventDefault();
+      btnB.classList.add("is-pressed");
+      if (gameState === "result" && resultGuardTimer <= 0) {
+        startGame();
+      }
+    });
+
+    const releaseBtnB = () => btnB.classList.remove("is-pressed");
+    btnB.addEventListener("pointerup", releaseBtnB);
+    btnB.addEventListener("pointerleave", releaseBtnB);
+    btnB.addEventListener("pointercancel", releaseBtnB);
+
+    // キーボード操作（Space / Z / A / Enterで湯もみ＆開始）
+    window.addEventListener("keydown", (event) => {
+      if (event.repeat) return;
+      const key = event.key.toLowerCase();
+      if (key === " " || key === "z" || key === "a" || key === "enter") {
+        event.preventDefault();
+        btnA.classList.add("is-pressed");
+        performStir();
+      }
+    });
+
+    window.addEventListener("keyup", (event) => {
+      const key = event.key.toLowerCase();
+      if (key === " " || key === "z" || key === "a" || key === "enter") {
+        btnA.classList.remove("is-pressed");
+      }
+    });
+
+    // 音のオン/オフ切替
+    soundBtn.addEventListener("click", () => {
+      soundEnabled = !soundEnabled;
+      soundBtn.textContent = soundEnabled ? "SOUND: ON" : "SOUND: OFF";
+      soundBtn.classList.toggle("is-off", !soundEnabled);
+      soundBtn.setAttribute("aria-pressed", String(soundEnabled));
+      if (soundEnabled) {
+        playSquareTone(880, 0, 0.06, 0.07);
+      }
+    });
+
+    // 本体のSTART / RETRYボタン
+    startBtn.addEventListener("click", startGame);
+
+    window.addEventListener("resize", updateCanvasScale);
+
+    // 初期化とループ開始
+    updateCanvasScale();
+    requestAnimationFrame(gameLoop);
+  </script>
+</body>
+</html>
