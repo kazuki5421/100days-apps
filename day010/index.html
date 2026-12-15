@@ -1,0 +1,1421 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Pocket Japan 03: Shrine Omikuji</title>
+  <style>
+    /* ゲームボーイ本体（外装）用のグレー系・装飾ボタン用カラー */
+    :root {
+      --gb-body: #d6d6ce;
+      --gb-body-shade: #b7b7ae;
+      --gb-bezel: #595d64;
+      --gb-bezel-dark: #41444a;
+      --gb-text: #444750;
+      --gb-ab-btn: #9f1d54;
+      --gb-ab-dark: #6c1138;
+      --gb-pill-btn: #6c7078;
+      --gb-pill-dark: #474a50;
+      --gb-led-on: #e53935;
+      --page-bg: #23262b;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: "Courier New", Consolas, "MS Gothic", monospace;
+      background-color: var(--page-bg);
+      color: var(--gb-text);
+      min-height: 100vh;
+      min-height: 100dvh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 12px 6px;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    /* ゲームボーイ本体フレーム */
+    .gb-shell {
+      background-color: var(--gb-body);
+      border: 3px solid var(--gb-body-shade);
+      border-radius: 16px 16px 48px 16px;
+      padding: 12px 14px 18px;
+      box-shadow: 0 14px 32px rgba(0, 0, 0, 0.45), inset 0 2px 0 rgba(255, 255, 255, 0.5);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      max-width: 100%;
+    }
+
+    /* 本体上部の溝デザイン */
+    .gb-top-bar {
+      width: 100%;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.64rem;
+      letter-spacing: 0.1em;
+      color: #696c72;
+      padding-bottom: 6px;
+      margin-bottom: 8px;
+      border-bottom: 2px solid var(--gb-body-shade);
+    }
+
+    /* 濃いグレーの液晶ベゼル */
+    .gb-bezel {
+      background-color: var(--gb-bezel);
+      border: 2px solid var(--gb-bezel-dark);
+      border-radius: 10px 10px 28px 10px;
+      padding: 10px 14px 12px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.35);
+    }
+
+    /* ベゼル上部の装飾ライン */
+    .bezel-header {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      margin-bottom: 8px;
+      font-size: 0.56rem;
+      letter-spacing: 0.08em;
+      color: #cfd3da;
+      white-space: nowrap;
+    }
+
+    .bezel-line {
+      flex: 1;
+      height: 4px;
+      border-top: 1px solid #9da3ad;
+      border-bottom: 1px solid #7f858f;
+    }
+
+    /* 電源ランプとCanvasを並べる領域 */
+    .screen-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    /* 赤い電源ランプ（BATTERY） */
+    .power-unit {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+      width: 24px;
+      flex-shrink: 0;
+    }
+
+    .power-led {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background-color: var(--gb-led-on);
+      border: 1px solid #351616;
+      box-shadow: 0 0 6px var(--gb-led-on);
+    }
+
+    .power-label {
+      font-size: 0.45rem;
+      letter-spacing: 0.04em;
+      color: #cfd3da;
+    }
+
+    /* 160x144 Canvasを収める液晶枠 */
+    .screen-frame {
+      border: 3px solid #2b2e33;
+      background-color: #9bbc0f;
+      line-height: 0;
+      box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.4);
+    }
+
+    /* 整数倍に拡大してもドットをくっきり保つ */
+    #game-canvas {
+      display: block;
+      image-rendering: pixelated;
+      image-rendering: crisp-edges;
+      cursor: pointer;
+      touch-action: none;
+    }
+
+    /* 液晶下のシリーズ・タイトルロゴ表示 */
+    .gb-brand {
+      width: 100%;
+      margin-top: 8px;
+      padding: 0 4px;
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      font-size: 0.78rem;
+      font-weight: bold;
+      letter-spacing: 0.12em;
+      color: var(--gb-text);
+    }
+
+    .gb-brand-sub {
+      font-size: 0.6rem;
+      letter-spacing: 0.08em;
+      opacity: 0.85;
+    }
+
+    /* 本体中段：十字キー装飾とA・Bボタン */
+    .gb-pad-area {
+      width: 100%;
+      margin-top: 12px;
+      padding: 0 8px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    /* 十字キー装飾 */
+    .dpad {
+      position: relative;
+      width: 56px;
+      height: 56px;
+      flex-shrink: 0;
+    }
+
+    .dpad-bar {
+      position: absolute;
+      background-color: #3a3d42;
+      border-radius: 3px;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.2), 0 2px 0 rgba(0, 0, 0, 0.28);
+    }
+
+    .dpad-v {
+      width: 18px;
+      height: 56px;
+      left: 19px;
+      top: 0;
+    }
+
+    .dpad-h {
+      width: 56px;
+      height: 18px;
+      left: 0;
+      top: 19px;
+    }
+
+    .dpad-center {
+      position: absolute;
+      width: 10px;
+      height: 10px;
+      left: 23px;
+      top: 23px;
+      border-radius: 50%;
+      background-color: #2c2f34;
+    }
+
+    /* A・Bボタン（初代GB風の斜め配置。Aボタンでおみくじ決定可能） */
+    .ab-cluster {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      background-color: rgba(0, 0, 0, 0.05);
+      padding: 6px 12px 8px;
+      border-radius: 999px;
+      transform: rotate(-18deg);
+      flex-shrink: 0;
+    }
+
+    .ab-unit {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 3px;
+    }
+
+    .ab-btn {
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      background-color: var(--gb-ab-btn);
+      border: 2px solid var(--gb-ab-dark);
+      box-shadow: inset 0 2px 2px rgba(255, 255, 255, 0.25), 0 3px 0 var(--gb-ab-dark);
+      cursor: pointer;
+      touch-action: manipulation;
+      transition: transform 0.05s, box-shadow 0.05s;
+    }
+
+    .ab-btn:active,
+    .ab-btn.is-pressed {
+      transform: translateY(2px);
+      box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.35), 0 1px 0 var(--gb-ab-dark);
+    }
+
+    .ab-label {
+      font-size: 0.64rem;
+      font-weight: bold;
+      letter-spacing: 0.08em;
+      color: var(--gb-text);
+    }
+
+    /* 本体下段：SELECT / START風システムボタン群（SOUND・START） */
+    .gb-system-buttons {
+      width: 100%;
+      margin-top: 14px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .gb-btn {
+      font-family: inherit;
+      font-size: 0.72rem;
+      font-weight: bold;
+      letter-spacing: 0.08em;
+      color: #f4f4ef;
+      background-color: var(--gb-pill-btn);
+      border: 2px solid var(--gb-pill-dark);
+      border-radius: 999px;
+      padding: 7px 14px;
+      cursor: pointer;
+      touch-action: manipulation;
+      box-shadow: 0 3px 0 var(--gb-pill-dark);
+      transition: transform 0.08s, box-shadow 0.08s;
+      white-space: nowrap;
+    }
+
+    .gb-btn:active {
+      transform: translateY(2px);
+      box-shadow: 0 1px 0 var(--gb-pill-dark);
+    }
+
+    .gb-btn.is-off {
+      background-color: #93979e;
+      color: #ecece6;
+    }
+
+    /* スピーカー穴のスリット装飾 */
+    .speaker-grill {
+      width: 100%;
+      margin-top: 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 0 6px;
+      gap: 8px;
+    }
+
+    .hint-text {
+      font-size: 0.64rem;
+      color: #5d6066;
+    }
+
+    .grill-slots {
+      display: flex;
+      gap: 5px;
+      transform: rotate(-24deg);
+      flex-shrink: 0;
+    }
+
+    .grill-slot {
+      width: 4px;
+      height: 16px;
+      border-radius: 999px;
+      background-color: #9d9e96;
+      box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.35);
+    }
+
+    /* スマホ幅でも整数倍Canvasとボタンが収まるよう調整 */
+    @media (max-width: 460px) {
+      body {
+        padding: 6px 4px;
+      }
+
+      .gb-shell {
+        padding: 10px 8px 14px;
+        border-radius: 14px 14px 36px 14px;
+      }
+
+      .gb-bezel {
+        padding: 8px 8px 10px;
+      }
+
+      .screen-row {
+        flex-direction: column;
+        gap: 6px;
+      }
+
+      .power-unit {
+        width: 100%;
+        flex-direction: row;
+        justify-content: flex-start;
+        gap: 5px;
+      }
+
+      .dpad {
+        width: 46px;
+        height: 46px;
+      }
+
+      .dpad-v {
+        width: 15px;
+        height: 46px;
+        left: 15.5px;
+      }
+
+      .dpad-h {
+        width: 46px;
+        height: 15px;
+        top: 15.5px;
+      }
+
+      .dpad-center {
+        width: 8px;
+        height: 8px;
+        left: 19px;
+        top: 19px;
+      }
+
+      .ab-btn {
+        width: 30px;
+        height: 30px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="gb-shell" aria-label="Pocket Japan Shrine Omikuji">
+    <div class="gb-top-bar">
+      <span>◀ OFF・ON ▶</span>
+      <span>POCKET JAPAN #03</span>
+    </div>
+
+    <div class="gb-bezel">
+      <div class="bezel-header" aria-hidden="true">
+        <span class="bezel-line"></span>
+        <span>DOT MATRIX WITH STEREO SOUND</span>
+        <span class="bezel-line"></span>
+      </div>
+
+      <div class="screen-row">
+        <div class="power-unit" aria-hidden="true">
+          <span class="power-led"></span>
+          <span class="power-label">BATT</span>
+        </div>
+
+        <!-- 内部解像度はゲームボーイ実機と同じ160x144に固定 -->
+        <div class="screen-frame">
+          <canvas
+            id="game-canvas"
+            width="160"
+            height="144"
+            aria-label="Shrine Omikuji Game Screen"
+          ></canvas>
+        </div>
+      </div>
+    </div>
+
+    <div class="gb-brand">
+      <span>POCKET JAPAN</span>
+      <span class="gb-brand-sub">SHRINE OMIKUJI</span>
+    </div>
+
+    <!-- 十字キーとA・Bボタン（Aボタンでカーソル停止・決定） -->
+    <div class="gb-pad-area">
+      <div class="dpad" aria-hidden="true">
+        <div class="dpad-bar dpad-v"></div>
+        <div class="dpad-bar dpad-h"></div>
+        <div class="dpad-center"></div>
+      </div>
+
+      <div class="ab-cluster">
+        <div class="ab-unit">
+          <button id="btn-b" class="ab-btn" type="button" aria-label="B Button"></button>
+          <span class="ab-label">B</span>
+        </div>
+        <div class="ab-unit">
+          <button id="btn-a" class="ab-btn" type="button" aria-label="A Button Stop"></button>
+          <span class="ab-label">A</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- 音ON/OFF・スタート/リトライボタン -->
+    <div class="gb-system-buttons">
+      <button id="sound-btn" class="gb-btn" type="button" aria-pressed="true">SOUND: ON</button>
+      <button id="start-btn" class="gb-btn" type="button">START</button>
+    </div>
+
+    <div class="speaker-grill">
+      <span class="hint-text">TAP SCREEN OR [A] TO STOP!</span>
+      <div class="grill-slots" aria-hidden="true">
+        <span class="grill-slot"></span>
+        <span class="grill-slot"></span>
+        <span class="grill-slot"></span>
+        <span class="grill-slot"></span>
+        <span class="grill-slot"></span>
+      </div>
+    </div>
+  </main>
+
+  <script>
+    // ==============================
+    // 基本定数（解像度・GB4色・ゲームパラメータ）
+    // ==============================
+    const SCREEN_W = 160;
+    const SCREEN_H = 144;
+    const GAME_DURATION = 30;
+    const REVEAL_DURATION = 0.42; // 停止後に結果とおみくじ棒を見せる時間（秒）
+    const HIGH_SCORE_KEY = "day010_gb_omikuji_highscore";
+
+    // ゲーム画面内はこの4色のみを使用
+    const GB = {
+      LIGHTEST: "#9bbc0f", // 0: 一番明るい緑（空・背景・ハイライト）
+      LIGHT:    "#8bac0f", // 1: やや明るい緑（地面・影・中間帯）
+      DARK:     "#306230", // 2: 暗い緑（鳥居・木箱・木々）
+      DARKEST:  "#0f380f"  // 3: 最も暗い緑（文字・輪郭線・カーソル）
+    };
+
+    const PALETTE_MAP = {
+      "0": GB.LIGHTEST,
+      "1": GB.LIGHT,
+      "2": GB.DARK,
+      "3": GB.DARKEST
+    };
+
+    // 中央(0.5)からの距離に応じた6段階の運勢と得点設定
+    const FORTUNES = [
+      { id: "DAIKICHI", maxDist: 0.055, points: 300 },
+      { id: "KICHI",    maxDist: 0.13,  points: 200 },
+      { id: "CHUKICHI", maxDist: 0.22,  points: 150 },
+      { id: "SHOKICHI", maxDist: 0.31,  points: 100 },
+      { id: "SUEKICHI", maxDist: 0.41,  points: 50  },
+      { id: "KYO",      maxDist: 0.51,  points: 0   }
+    ];
+
+    // 画面下部のタイミングゲージ座標
+    const GAUGE = { x: 8, y: 121, w: 144, h: 12 };
+
+    // 結果画面内のリトライボタン領域
+    const RETRY_RECT = { x: 40, y: 116, w: 80, h: 18 };
+
+    // ==============================
+    // 3x5 ドットフォント定義（英語・記号）
+    // ==============================
+    const FONT_EN = {
+      "0": ["111", "101", "101", "101", "111"],
+      "1": ["010", "110", "010", "010", "111"],
+      "2": ["111", "001", "111", "100", "111"],
+      "3": ["111", "001", "111", "001", "111"],
+      "4": ["101", "101", "111", "001", "001"],
+      "5": ["111", "100", "111", "001", "111"],
+      "6": ["111", "100", "111", "101", "111"],
+      "7": ["111", "001", "001", "010", "010"],
+      "8": ["111", "101", "111", "101", "111"],
+      "9": ["111", "101", "111", "001", "111"],
+      "A": ["010", "101", "111", "101", "101"],
+      "B": ["110", "101", "110", "101", "110"],
+      "C": ["011", "100", "100", "100", "011"],
+      "D": ["110", "101", "101", "101", "110"],
+      "E": ["111", "100", "110", "100", "111"],
+      "F": ["111", "100", "110", "100", "100"],
+      "G": ["011", "100", "101", "101", "011"],
+      "H": ["101", "101", "111", "101", "101"],
+      "I": ["111", "010", "010", "010", "111"],
+      "J": ["001", "001", "001", "101", "010"],
+      "K": ["101", "101", "110", "101", "101"],
+      "L": ["100", "100", "100", "100", "111"],
+      "M": ["101", "111", "111", "101", "101"],
+      "N": ["110", "101", "101", "101", "101"],
+      "O": ["010", "101", "101", "101", "010"],
+      "P": ["110", "101", "110", "100", "100"],
+      "Q": ["010", "101", "101", "111", "011"],
+      "R": ["110", "101", "110", "101", "101"],
+      "S": ["011", "100", "010", "001", "110"],
+      "T": ["111", "010", "010", "010", "010"],
+      "U": ["101", "101", "101", "101", "111"],
+      "V": ["101", "101", "101", "101", "010"],
+      "W": ["101", "101", "111", "111", "101"],
+      "X": ["101", "101", "010", "101", "101"],
+      "Y": ["101", "101", "010", "010", "010"],
+      "Z": ["111", "001", "010", "100", "111"],
+      "!": ["010", "010", "010", "000", "010"],
+      ":": ["000", "010", "000", "010", "000"],
+      "+": ["000", "010", "111", "010", "000"],
+      "-": ["000", "000", "111", "000", "000"],
+      ".": ["000", "000", "000", "000", "010"],
+      "/": ["001", "001", "010", "100", "100"],
+      " ": ["000", "000", "000", "000", "000"]
+    };
+
+    // ==============================
+    // 六角形のおみくじ箱ドット絵（20x26ピクセル）
+    // ==============================
+    const OMIKUJI_BOX_SPRITE = [
+      "......33333333......",
+      "....331111111133....",
+      "...31111333311113...",
+      "..3311113333111133..",
+      ".323333333333333323.",
+      ".322230000000032223.",
+      ".322230000000032223.",
+      ".322130000000031223.",
+      ".322130001100031223.",
+      ".322130001100031223.",
+      ".322130000000031223.",
+      ".322130000000031223.",
+      ".322130001100031223.",
+      ".322130001100031223.",
+      ".322130000000031223.",
+      ".322130000000031223.",
+      ".322130001100031223.",
+      ".322130001100031223.",
+      ".322130000000031223.",
+      ".322230000000032223.",
+      ".322230000000032223.",
+      ".322231111111132223.",
+      "..3323333333333233..",
+      "...32222222222223...",
+      "....332222222233....",
+      "......33333333......"
+    ];
+
+    // DOM要素の取得
+    const canvas = document.getElementById("game-canvas");
+    const ctx = canvas.getContext("2d");
+    const soundBtn = document.getElementById("sound-btn");
+    const startBtn = document.getElementById("start-btn");
+    const btnA = document.getElementById("btn-a");
+    const btnB = document.getElementById("btn-b");
+
+    // ゲーム状態管理
+    let gameState = "title"; // "title" | "playing" | "result"
+    let score = 0;
+    let drawCount = 0;
+    let daikichiCount = 0;
+    let highScore = loadHighScore();
+    let isNewBest = false;
+    let timeLeft = GAME_DURATION;
+
+    // タイミングゲージ＆演出状態
+    let cursorPos = 0.08;     // 0.0（左端）〜 1.0（右端）
+    let cursorDir = 1;        // 1: 右へ / -1: 左へ
+    let cursorSpeed = 0.85;   // 1秒あたりの移動量（引くたびに上昇）
+    let isRevealing = false;  // 停止して結果を見せている最中か
+    let revealTimer = 0;
+    let lastFortune = null;   // 直近の抽選結果 { id, points }
+    let stickRise = 0;        // おみくじ棒の飛び出し量（0〜1）
+    let boxShakeTimer = 0;    // 箱の揺れ演出タイマー
+    let screenShakeTimer = 0; // 凶を引いたときの画面揺れタイマー
+    let blinkTimer = 0;
+    let resultGuardTimer = 0;
+    let lastTimestamp = 0;
+    let popups = [];
+    let sparkles = [];
+
+    // 音声管理（Web Audio API・矩形波）
+    let soundEnabled = true;
+    let audioCtx = null;
+
+    // ハイスコアをlocalStorageから読み込む
+    function loadHighScore() {
+      try {
+        const saved = Number(localStorage.getItem(HIGH_SCORE_KEY));
+        return Number.isFinite(saved) && saved > 0 ? saved : 0;
+      } catch (e) {
+        return 0;
+      }
+    }
+
+    // ハイスコアをlocalStorageへ保存する
+    function saveHighScore(value) {
+      try {
+        localStorage.setItem(HIGH_SCORE_KEY, String(value));
+      } catch (e) {}
+    }
+
+    // 画面幅・高さに収まる最大の整数倍スケール（1x〜3x）でCanvasを拡大表示
+    function updateCanvasScale() {
+      const isNarrow = window.innerWidth <= 460;
+      const horizMargin = isNarrow ? 34 : 96;
+      const vertMargin = isNarrow ? 250 : 270;
+      const maxByWidth = Math.floor((window.innerWidth - horizMargin) / SCREEN_W);
+      const maxByHeight = Math.floor((window.innerHeight - vertMargin) / SCREEN_H);
+      const scale = Math.max(1, Math.min(3, maxByWidth, maxByHeight));
+
+      canvas.style.width = `${SCREEN_W * scale}px`;
+      canvas.style.height = `${SCREEN_H * scale}px`;
+    }
+
+    // ==============================
+    // Web Audio API（矩形波サウンド）
+    // ==============================
+    function ensureAudioContext() {
+      if (!soundEnabled) return null;
+      try {
+        if (!audioCtx) {
+          const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+          audioCtx = new AudioContextClass();
+        }
+        if (audioCtx.state === "suspended") {
+          audioCtx.resume();
+        }
+        return audioCtx;
+      } catch (e) {
+        return null;
+      }
+    }
+
+    // 指定した周波数と長さの矩形波ノートを予約再生する
+    function playSquareTone(freq, startOffset, duration, volume = 0.08) {
+      const ac = ensureAudioContext();
+      if (!ac) return;
+
+      const now = ac.currentTime + startOffset;
+      const osc = ac.createOscillator();
+      const gain = ac.createGain();
+
+      osc.type = "square";
+      osc.frequency.setValueAtTime(freq, now);
+
+      gain.gain.setValueAtTime(volume, now);
+      gain.gain.setValueAtTime(volume, now + Math.max(0.01, duration - 0.012));
+      gain.gain.linearRampToValueAtTime(0.0001, now + duration);
+
+      osc.connect(gain);
+      gain.connect(ac.destination);
+      osc.start(now);
+      osc.stop(now + duration + 0.01);
+    }
+
+    // 開始音（明るい上昇アルペジオ）
+    function playStartSound() {
+      playSquareTone(523.25, 0.00, 0.07, 0.08);
+      playSquareTone(659.25, 0.07, 0.07, 0.08);
+      playSquareTone(783.99, 0.14, 0.07, 0.08);
+      playSquareTone(1046.5, 0.21, 0.15, 0.09);
+    }
+
+    // 通常の決定音（運勢の点数に応じて音程が少し高くなる2連矩形波）
+    function playDecideSound(points) {
+      const base = points >= 200 ? 659.25 : points >= 150 ? 587.33 : points >= 100 ? 523.25 : 440;
+      playSquareTone(base, 0.00, 0.05, 0.08);
+      playSquareTone(base * 1.25, 0.055, 0.09, 0.08);
+    }
+
+    // DAIKICHI音（お祝いファンファーレ風の高速上昇アルペジオ）
+    function playDaikichiSound() {
+      playSquareTone(523.25, 0.00, 0.05, 0.08);  // C5
+      playSquareTone(659.25, 0.05, 0.05, 0.08);  // E5
+      playSquareTone(783.99, 0.10, 0.05, 0.09);  // G5
+      playSquareTone(1046.5, 0.15, 0.06, 0.09);  // C6
+      playSquareTone(1318.5, 0.21, 0.14, 0.09);  // E6
+    }
+
+    // KYO音（ガクッと下がる低音フレーズ）
+    function playKyoSound() {
+      playSquareTone(277.18, 0.00, 0.08, 0.09); // C#4
+      playSquareTone(246.94, 0.08, 0.08, 0.09); // B3
+      playSquareTone(185.00, 0.16, 0.18, 0.10); // F#3
+    }
+
+    // 終了音（タイムアップの下降フレーズ）
+    function playEndSound() {
+      playSquareTone(783.99, 0.00, 0.10, 0.09);
+      playSquareTone(659.25, 0.11, 0.10, 0.09);
+      playSquareTone(523.25, 0.22, 0.10, 0.09);
+      playSquareTone(392.00, 0.33, 0.28, 0.09);
+    }
+
+    // ==============================
+    // ドット文字・スプライト描画ユーティリティ
+    // ==============================
+    function measurePixelText(text, scale = 1) {
+      const len = String(text).length;
+      return len > 0 ? len * 4 * scale - scale : 0;
+    }
+
+    function drawPixelText(text, x, y, color, scale = 1, align = "left") {
+      const upper = String(text).toUpperCase();
+      const charStep = 4 * scale;
+      const totalWidth = measurePixelText(upper, scale);
+
+      let startX = Math.round(x);
+      if (align === "center") {
+        startX = Math.round(x - totalWidth / 2);
+      } else if (align === "right") {
+        startX = Math.round(x - totalWidth);
+      }
+      const startY = Math.round(y);
+
+      ctx.fillStyle = color;
+      for (let i = 0; i < upper.length; i += 1) {
+        const glyph = FONT_EN[upper[i]] || FONT_EN[" "];
+        const gx = startX + i * charStep;
+        for (let row = 0; row < 5; row += 1) {
+          for (let col = 0; col < 3; col += 1) {
+            if (glyph[row][col] === "1") {
+              ctx.fillRect(gx + col * scale, startY + row * scale, scale, scale);
+            }
+          }
+        }
+      }
+    }
+
+    // 文字列配列で定義したドットスプライトを整数座標で描画
+    function drawSprite(sprite, x, y) {
+      const startX = Math.round(x);
+      const startY = Math.round(y);
+      for (let row = 0; row < sprite.length; row += 1) {
+        const line = sprite[row];
+        for (let col = 0; col < line.length; col += 1) {
+          const ch = line[col];
+          if (ch === ".") continue;
+          ctx.fillStyle = PALETTE_MAP[ch];
+          ctx.fillRect(startX + col, startY + row, 1, 1);
+        }
+      }
+    }
+
+    // ==============================
+    // 鳥居・境内・おみくじ箱のドット絵描画
+    // ==============================
+    function drawTorii(centerX, baseY) {
+      // 最上部の笠木（両端が少し反り上がる形状）
+      ctx.fillStyle = GB.DARKEST;
+      ctx.fillRect(centerX - 44, baseY - 56, 88, 5);
+      ctx.fillRect(centerX - 46, baseY - 57, 6, 3);
+      ctx.fillRect(centerX + 40, baseY - 57, 6, 3);
+      ctx.fillStyle = GB.DARK;
+      ctx.fillRect(centerX - 42, baseY - 54, 84, 2);
+
+      // 笠木の下の島木
+      ctx.fillStyle = GB.DARKEST;
+      ctx.fillRect(centerX - 38, baseY - 51, 76, 5);
+      ctx.fillStyle = GB.DARK;
+      ctx.fillRect(centerX - 37, baseY - 50, 74, 3);
+
+      // 左右の柱（上部の台輪・根元の礎石つき）
+      const leftPillarX = centerX - 27;
+      const rightPillarX = centerX + 19;
+      [leftPillarX, rightPillarX].forEach((px) => {
+        ctx.fillStyle = GB.DARKEST;
+        ctx.fillRect(px, baseY - 46, 8, 46);
+        ctx.fillStyle = GB.DARK;
+        ctx.fillRect(px + 1, baseY - 46, 6, 44);
+        // 柱の左側に1pxハイライト
+        ctx.fillStyle = GB.LIGHT;
+        ctx.fillRect(px + 2, baseY - 45, 1, 41);
+        // 根元の石台（亀腹）
+        ctx.fillStyle = GB.DARKEST;
+        ctx.fillRect(px - 2, baseY - 5, 12, 5);
+        ctx.fillStyle = GB.DARK;
+        ctx.fillRect(px - 1, baseY - 4, 10, 3);
+      });
+
+      // 中段の貫（横木・文字は入れず無地の木柱として表現）
+      ctx.fillStyle = GB.DARKEST;
+      ctx.fillRect(centerX - 36, baseY - 38, 72, 6);
+      ctx.fillStyle = GB.DARK;
+      ctx.fillRect(centerX - 35, baseY - 37, 70, 4);
+      ctx.fillStyle = GB.LIGHT;
+      ctx.fillRect(centerX - 34, baseY - 36, 68, 1);
+
+      // 島木と貫をつなぐ中央の束柱（文字なしのシンプルな縦木）
+      ctx.fillStyle = GB.DARKEST;
+      ctx.fillRect(centerX - 3, baseY - 46, 6, 8);
+      ctx.fillStyle = GB.DARK;
+      ctx.fillRect(centerX - 2, baseY - 46, 4, 8);
+    }
+
+    // 神社境内の背景（空・木立・鳥居・石畳参道）とおみくじ箱を描く
+    function drawShrineScene() {
+      // 空エリア
+      ctx.fillStyle = GB.LIGHTEST;
+      ctx.fillRect(0, 26, SCREEN_W, 83);
+
+      // 左右の鎮守の森シルエット（装飾ではなく鳥居背景の自然な風景）
+      ctx.fillStyle = GB.LIGHT;
+      ctx.fillRect(0, 58, 28, 30);
+      ctx.fillRect(4, 52, 20, 8);
+      ctx.fillRect(132, 58, 28, 30);
+      ctx.fillRect(136, 52, 20, 8);
+
+      ctx.fillStyle = GB.DARK;
+      ctx.fillRect(0, 68, 18, 20);
+      ctx.fillRect(4, 62, 10, 6);
+      ctx.fillRect(142, 68, 18, 20);
+      ctx.fillRect(146, 62, 10, 6);
+
+      // 地面と参道の石畳（Y: 86..109）
+      ctx.fillStyle = GB.LIGHT;
+      ctx.fillRect(0, 86, SCREEN_W, 23);
+      ctx.fillStyle = GB.DARK;
+      ctx.fillRect(0, 86, SCREEN_W, 1);
+
+      // 奥から手前へ広がる石畳のライン
+      ctx.fillStyle = GB.LIGHTEST;
+      for (let row = 0; row < 4; row += 1) {
+        const py = 89 + row * 5;
+        const halfW = 24 + row * 7;
+        ctx.fillRect(SCREEN_W / 2 - halfW, py, halfW * 2, 3);
+      }
+
+      // 背景中央の鳥居
+      drawTorii(SCREEN_W / 2, 87);
+
+      // おみくじ箱（決定時に小刻みに揺れ、おみくじ棒が飛び出す）
+      const shakeX = boxShakeTimer > 0 ? (Math.floor(boxShakeTimer * 50) % 2 === 0 ? -2 : 2) : 0;
+      const shakeY = boxShakeTimer > 0 ? (Math.floor(boxShakeTimer * 40) % 2 === 0 ? -1 : 1) : 0;
+      const boxX = Math.floor(SCREEN_W / 2 - 10) + shakeX;
+      const boxY = 76 + shakeY;
+
+      // おみくじ箱の接地影
+      ctx.fillStyle = GB.DARK;
+      ctx.fillRect(SCREEN_W / 2 - 11, 102, 22, 3);
+
+      // 飛び出すおみくじ棒（箱の裏に一部隠れるよう箱より先に描く）
+      if (stickRise > 0.02) {
+        const stickLen = Math.round(stickRise * 15);
+        const stickX = boxX + 8;
+        const stickTopY = boxY + 3 - stickLen;
+        ctx.fillStyle = GB.DARKEST;
+        ctx.fillRect(stickX, stickTopY, 4, stickLen + 2);
+        ctx.fillStyle = GB.LIGHTEST;
+        ctx.fillRect(stickX + 1, stickTopY + 1, 2, Math.max(1, stickLen));
+        // DAIKICHIのときは棒の先端に濃い印を付ける
+        if (lastFortune && lastFortune.id === "DAIKICHI") {
+          ctx.fillStyle = GB.DARK;
+          ctx.fillRect(stickX + 1, stickTopY + 2, 2, 3);
+        }
+      }
+
+      // 六角形のおみくじ箱本体
+      drawSprite(OMIKUJI_BOX_SPRITE, boxX, boxY);
+
+      // DAIKICHI時のキラキラ演出
+      sparkles.forEach((sp) => {
+        const sx = Math.round(sp.x);
+        const sy = Math.round(sp.y);
+        ctx.fillStyle = GB.DARKEST;
+        ctx.fillRect(sx, sy - 2, 1, 5);
+        ctx.fillRect(sx - 2, sy, 5, 1);
+        ctx.fillStyle = GB.LIGHTEST;
+        ctx.fillRect(sx, sy, 1, 1);
+      });
+
+      // 得点ポップアップ
+      popups.forEach((p) => {
+        const py = Math.round(p.y);
+        const pw = measurePixelText(p.text, 1) + 4;
+        ctx.fillStyle = GB.LIGHTEST;
+        ctx.fillRect(Math.round(p.x - pw / 2), py - 1, pw, 7);
+        drawPixelText(p.text, p.x, py, GB.DARKEST, 1, "center");
+      });
+    }
+
+    // 画面上部のスコア・引いた回数・残り時間HUD（Y: 0..12）
+    function drawHud() {
+      ctx.fillStyle = GB.DARKEST;
+      ctx.fillRect(0, 0, SCREEN_W, 13);
+
+      drawPixelText(`SC:${String(score).padStart(4, "0")}`, 4, 4, GB.LIGHTEST, 1, "left");
+      drawPixelText(`DR:${String(drawCount).padStart(2, "0")}`, 80, 4, GB.LIGHT, 1, "center");
+
+      const remainSec = Math.ceil(Math.max(0, timeLeft));
+      const timeText = `TM:${String(remainSec).padStart(2, "0")}`;
+      const isUrgent = gameState === "playing" && remainSec <= 5 && Math.floor(blinkTimer * 6) % 2 === 0;
+      if (isUrgent) {
+        const badgeW = measurePixelText(timeText, 1) + 4;
+        ctx.fillStyle = GB.LIGHTEST;
+        ctx.fillRect(SCREEN_W - badgeW - 2, 2, badgeW, 9);
+        drawPixelText(timeText, SCREEN_W - 4, 4, GB.DARKEST, 1, "right");
+      } else {
+        drawPixelText(timeText, SCREEN_W - 4, 4, GB.LIGHTEST, 1, "right");
+      }
+    }
+
+    // 直近の抽選結果表示バー（Y: 13..25）
+    function drawLastResultBar() {
+      const isDaikichiFlash =
+        lastFortune &&
+        lastFortune.id === "DAIKICHI" &&
+        isRevealing &&
+        Math.floor(blinkTimer * 18) % 2 === 0;
+
+      ctx.fillStyle = isDaikichiFlash ? GB.DARKEST : GB.LIGHT;
+      ctx.fillRect(0, 13, SCREEN_W, 13);
+      ctx.fillStyle = GB.DARKEST;
+      ctx.fillRect(0, 25, SCREEN_W, 1);
+
+      if (!lastFortune) {
+        drawPixelText("STOP AT CENTER!", SCREEN_W / 2, 17, GB.DARKEST, 1, "center");
+        return;
+      }
+
+      const label =
+        lastFortune.points > 0
+          ? `${lastFortune.id} +${lastFortune.points}`
+          : `${lastFortune.id} +0`;
+      const textColor = isDaikichiFlash ? GB.LIGHTEST : GB.DARKEST;
+      drawPixelText(label, SCREEN_W / 2, 17, textColor, 1, "center");
+    }
+
+    // 画面下部の往復タイミングゲージとカーソルを描く（Y: 109..143）
+    function drawTimingGauge() {
+      // ゲージ領域の下地
+      ctx.fillStyle = GB.LIGHTEST;
+      ctx.fillRect(0, 109, SCREEN_W, 35);
+      ctx.fillStyle = GB.DARKEST;
+      ctx.fillRect(0, 109, SCREEN_W, 1);
+
+      // ゲージ上の機能ラベル（中央のDAIKICHIゾーンと両端のKYOを明示）
+      drawPixelText("KYO", GAUGE.x, 113, GB.DARK, 1, "left");
+      drawPixelText("DAIKICHI", SCREEN_W / 2, 113, GB.DARKEST, 1, "center");
+      drawPixelText("KYO", GAUGE.x + GAUGE.w, 113, GB.DARK, 1, "right");
+
+      // ゲージ外枠
+      ctx.fillStyle = GB.DARKEST;
+      ctx.fillRect(GAUGE.x, GAUGE.y, GAUGE.w, GAUGE.h);
+
+      const innerX = GAUGE.x + 1;
+      const innerY = GAUGE.y + 1;
+      const innerW = GAUGE.w - 2;
+      const innerH = GAUGE.h - 2;
+
+      // 各運勢ゾーンを左右対称に色分け描画（外から内へ重ね描き）
+      // 1. 両端 KYO（濃い緑）
+      ctx.fillStyle = GB.DARK;
+      ctx.fillRect(innerX, innerY, innerW, innerH);
+
+      // 2. SUEKICHI / SHOKICHI（やや明るい緑）
+      const sueHalf = Math.round(FORTUNES[4].maxDist * innerW);
+      ctx.fillStyle = GB.LIGHT;
+      ctx.fillRect(SCREEN_W / 2 - sueHalf, innerY, sueHalf * 2, innerH);
+
+      // 3. CHUKICHI / KICHI（最も明るい緑）
+      const chuHalf = Math.round(FORTUNES[2].maxDist * innerW);
+      ctx.fillStyle = GB.LIGHTEST;
+      ctx.fillRect(SCREEN_W / 2 - chuHalf, innerY, chuHalf * 2, innerH);
+
+      // KICHI境界の目盛り線
+      const kichiHalf = Math.round(FORTUNES[1].maxDist * innerW);
+      ctx.fillStyle = GB.DARK;
+      ctx.fillRect(SCREEN_W / 2 - kichiHalf, innerY, 1, innerH);
+      ctx.fillRect(SCREEN_W / 2 + kichiHalf, innerY, 1, innerH);
+
+      // 4. 中央の DAIKICHI ゾーン（くっきり反転＋上下に狙い目印）
+      const daiHalf = Math.round(FORTUNES[0].maxDist * innerW);
+      ctx.fillStyle = GB.DARKEST;
+      ctx.fillRect(SCREEN_W / 2 - daiHalf, innerY, daiHalf * 2, innerH);
+      ctx.fillStyle = GB.LIGHTEST;
+      ctx.fillRect(SCREEN_W / 2 - daiHalf + 2, innerY + 2, Math.max(2, daiHalf * 2 - 4), innerH - 4);
+      ctx.fillStyle = GB.DARKEST;
+      ctx.fillRect(SCREEN_W / 2 - 1, innerY, 2, innerH);
+
+      // 中央下の上向き三角マーカー（▲）
+      ctx.fillStyle = GB.DARKEST;
+      ctx.fillRect(SCREEN_W / 2 - 1, GAUGE.y + GAUGE.h + 1, 2, 1);
+      ctx.fillRect(SCREEN_W / 2 - 2, GAUGE.y + GAUGE.h + 2, 4, 1);
+      ctx.fillRect(SCREEN_W / 2 - 3, GAUGE.y + GAUGE.h + 3, 6, 1);
+
+      // 往復カーソル（どの背景色の上でも見やすい縁取り付き縦バー＋上矢印）
+      const cursorX = Math.round(innerX + cursorPos * (innerW - 1));
+      ctx.fillStyle = GB.DARKEST;
+      ctx.fillRect(cursorX - 2, GAUGE.y - 2, 5, GAUGE.h + 4);
+      ctx.fillStyle = GB.LIGHTEST;
+      ctx.fillRect(cursorX - 1, GAUGE.y - 1, 3, GAUGE.h + 2);
+      ctx.fillStyle = GB.DARKEST;
+      ctx.fillRect(cursorX, GAUGE.y + 1, 1, GAUGE.h - 2);
+    }
+
+    // タイトル画面を描画（装飾だけの枠や文字は入れない）
+    function drawTitleScreen() {
+      ctx.fillStyle = GB.LIGHTEST;
+      ctx.fillRect(0, 0, SCREEN_W, SCREEN_H);
+
+      // 上部タイトル帯
+      ctx.fillStyle = GB.DARKEST;
+      ctx.fillRect(0, 0, SCREEN_W, 30);
+      drawPixelText("SHRINE OMIKUJI", SCREEN_W / 2, 7, GB.LIGHTEST, 2, "center");
+      drawPixelText("POCKET JAPAN 03", SCREEN_W / 2, 21, GB.LIGHT, 1, "center");
+
+      // 中央に鳥居とおみくじ箱を配置
+      ctx.fillStyle = GB.LIGHT;
+      ctx.fillRect(0, 90, SCREEN_W, 12);
+      drawTorii(SCREEN_W / 2, 90);
+      const bob = Math.floor(blinkTimer * 3) % 2 === 0 ? 0 : 1;
+      drawSprite(OMIKUJI_BOX_SPRITE, SCREEN_W / 2 - 10, 68 + bob);
+
+      // ハイスコアとルール案内
+      drawPixelText(
+        `BEST: ${String(highScore).padStart(4, "0")}`,
+        SCREEN_W / 2,
+        106,
+        GB.DARKEST,
+        1,
+        "center"
+      );
+
+      // 点滅する開始ボタン案内
+      if (Math.floor(blinkTimer * 2.5) % 2 === 0) {
+        ctx.fillStyle = GB.DARKEST;
+        ctx.fillRect(20, 118, 120, 16);
+        drawPixelText("TAP OR PRESS A!", SCREEN_W / 2, 124, GB.LIGHTEST, 1, "center");
+      }
+    }
+
+    // ランク判定（スコアに応じてS〜C）
+    function getRank(finalScore) {
+      if (finalScore >= 4500) return "S";
+      if (finalScore >= 3000) return "A";
+      if (finalScore >= 1600) return "B";
+      return "C";
+    }
+
+    // 時間切れ時の結果画面を描画（スコア・引いた回数・DAIKICHI回数・ランク・リトライ）
+    function drawResultOverlay() {
+      ctx.fillStyle = GB.LIGHTEST;
+      ctx.fillRect(0, 0, SCREEN_W, SCREEN_H);
+
+      // 上部見出し帯
+      ctx.fillStyle = GB.DARKEST;
+      ctx.fillRect(0, 0, SCREEN_W, 24);
+      drawPixelText("TIME UP!", SCREEN_W / 2, 7, GB.LIGHTEST, 2, "center");
+
+      // 結果項目一覧
+      drawPixelText(`SCORE   : ${String(score).padStart(4, "0")}`, 18, 34, GB.DARKEST, 1, "left");
+      drawPixelText(`DRAWS   : ${String(drawCount).padStart(2, "0")}`, 18, 46, GB.DARK, 1, "left");
+      drawPixelText(`DAIKICHI: ${String(daikichiCount).padStart(2, "0")}`, 18, 58, GB.DARKEST, 1, "left");
+      drawPixelText(`BEST    : ${String(highScore).padStart(4, "0")}`, 18, 70, GB.DARK, 1, "left");
+
+      if (isNewBest) {
+        drawPixelText("NEW!", 142, 70, GB.DARKEST, 1, "right");
+      }
+
+      // ランク表示（S〜C）
+      drawPixelText("RANK", 18, 92, GB.DARKEST, 1, "left");
+      ctx.fillStyle = GB.DARKEST;
+      ctx.fillRect(62, 86, 22, 17);
+      drawPixelText(getRank(score), 73, 90, GB.LIGHTEST, 2, "center");
+
+      // リトライボタン
+      ctx.fillStyle = GB.DARKEST;
+      ctx.fillRect(RETRY_RECT.x, RETRY_RECT.y, RETRY_RECT.w, RETRY_RECT.h);
+      drawPixelText("RETRY", SCREEN_W / 2, RETRY_RECT.y + 7, GB.LIGHTEST, 1, "center");
+    }
+
+    // ==============================
+    // ゲーム進行ロジック
+    // ==============================
+    // 現在のカーソル位置（中央からの距離）で運勢を判定
+    function evaluateFortune(pos) {
+      const dist = Math.abs(pos - 0.5);
+      for (let i = 0; i < FORTUNES.length; i += 1) {
+        if (dist <= FORTUNES[i].maxDist) {
+          return FORTUNES[i];
+        }
+      }
+      return FORTUNES[FORTUNES.length - 1];
+    }
+
+    // 次の抽選ターン用にカーソルと速度を準備（回を追うごとに速くなる）
+    function prepareNextRound() {
+      isRevealing = false;
+      revealTimer = 0;
+      stickRise = 0;
+      cursorSpeed = Math.min(2.6, 0.85 + drawCount * 0.085);
+
+      // 左右どちらかの端から往復を再スタート
+      if (Math.random() < 0.5) {
+        cursorPos = 0.02;
+        cursorDir = 1;
+      } else {
+        cursorPos = 0.98;
+        cursorDir = -1;
+      }
+    }
+
+    function startGame() {
+      ensureAudioContext();
+      gameState = "playing";
+      score = 0;
+      drawCount = 0;
+      daikichiCount = 0;
+      isNewBest = false;
+      timeLeft = GAME_DURATION;
+      lastFortune = null;
+      boxShakeTimer = 0;
+      screenShakeTimer = 0;
+      resultGuardTimer = 0;
+      popups = [];
+      sparkles = [];
+
+      prepareNextRound();
+      startBtn.textContent = "RETRY";
+      playStartSound();
+    }
+
+    function finishGame() {
+      timeLeft = 0;
+      gameState = "result";
+      resultGuardTimer = 0.45; // 終了直後の誤リトライ防止
+      isNewBest = false;
+      if (score > highScore) {
+        highScore = score;
+        isNewBest = true;
+        saveHighScore(highScore);
+      }
+      playEndSound();
+    }
+
+    // カーソルを止めておみくじを引く処理（Aボタン・画面タップ・キーボード共通）
+    function handleDrawAction() {
+      if (gameState === "title") {
+        startGame();
+        return;
+      }
+      if (gameState === "result") {
+        if (resultGuardTimer <= 0) startGame();
+        return;
+      }
+      // 結果演出中に再度押された場合はスキップせず、停止位置をしっかり確認させる
+      if (isRevealing) return;
+
+      const fortune = evaluateFortune(cursorPos);
+      lastFortune = fortune;
+      drawCount += 1;
+      score += fortune.points;
+      if (fortune.id === "DAIKICHI") {
+        daikichiCount += 1;
+      }
+
+      isRevealing = true;
+      revealTimer = REVEAL_DURATION;
+      boxShakeTimer = 0.22;
+      stickRise = 0.1;
+
+      // 運勢に応じた演出と効果音
+      popups.push({
+        text: fortune.points > 0 ? `+${fortune.points}` : "KYO!",
+        x: SCREEN_W / 2,
+        y: 60,
+        timer: 0.45
+      });
+
+      if (fortune.id === "DAIKICHI") {
+        playDaikichiSound();
+        for (let i = 0; i < 6; i += 1) {
+          const angle = (Math.PI * 2 * i) / 6;
+          sparkles.push({
+            x: SCREEN_W / 2 + Math.cos(angle) * 16,
+            y: 74 + Math.sin(angle) * 12,
+            vx: Math.cos(angle) * 20,
+            vy: Math.sin(angle) * 16,
+            life: 0.4
+          });
+        }
+      } else if (fortune.id === "KYO") {
+        screenShakeTimer = 0.24;
+        playKyoSound();
+      } else {
+        playDecideSound(fortune.points);
+      }
+    }
+
+    // 毎フレームの状態更新
+    function update(dt) {
+      blinkTimer += dt;
+
+      if (gameState === "result") {
+        if (resultGuardTimer > 0) {
+          resultGuardTimer = Math.max(0, resultGuardTimer - dt);
+        }
+        return;
+      }
+
+      if (gameState !== "playing") return;
+
+      // 残り時間のカウントダウン
+      timeLeft -= dt;
+      if (timeLeft <= 0) {
+        finishGame();
+        return;
+      }
+
+      // 結果表示演出中はおみくじ棒を伸ばし、時間経過で次の往復へ移行
+      if (isRevealing) {
+        revealTimer -= dt;
+        stickRise = Math.min(1, stickRise + dt * 7);
+        if (revealTimer <= 0) {
+          prepareNextRound();
+        }
+      } else {
+        // ゲージ内を左右に往復
+        cursorPos += cursorDir * cursorSpeed * dt;
+        if (cursorPos >= 1) {
+          cursorPos = 1 - (cursorPos - 1);
+          cursorDir = -1;
+        } else if (cursorPos <= 0) {
+          cursorPos = -cursorPos;
+          cursorDir = 1;
+        }
+      }
+
+      if (boxShakeTimer > 0) boxShakeTimer = Math.max(0, boxShakeTimer - dt);
+      if (screenShakeTimer > 0) screenShakeTimer = Math.max(0, screenShakeTimer - dt);
+
+      // キラキラとポップアップの更新
+      sparkles.forEach((sp) => {
+        sp.x += sp.vx * dt;
+        sp.y += sp.vy * dt;
+        sp.life -= dt;
+      });
+      sparkles = sparkles.filter((sp) => sp.life > 0);
+
+      popups.forEach((p) => {
+        p.y -= 18 * dt;
+        p.timer -= dt;
+      });
+      popups = popups.filter((p) => p.timer > 0);
+    }
+
+    // 1フレーム分の描画処理
+    function render() {
+      if (gameState === "title") {
+        drawTitleScreen();
+        return;
+      }
+
+      if (gameState === "result") {
+        drawResultOverlay();
+        return;
+      }
+
+      const shakeX = screenShakeTimer > 0 ? (Math.floor(screenShakeTimer * 45) % 2 === 0 ? -1 : 1) : 0;
+
+      ctx.save();
+      ctx.fillStyle = GB.DARKEST;
+      ctx.fillRect(0, 0, SCREEN_W, SCREEN_H);
+      ctx.translate(shakeX, 0);
+
+      drawShrineScene();
+      drawTimingGauge();
+      drawLastResultBar();
+      drawHud();
+      ctx.restore();
+    }
+
+    // メインループ
+    function gameLoop(timestamp) {
+      if (!lastTimestamp) lastTimestamp = timestamp;
+      const dt = Math.min(0.05, (timestamp - lastTimestamp) / 1000);
+      lastTimestamp = timestamp;
+
+      update(dt);
+      render();
+      requestAnimationFrame(gameLoop);
+    }
+
+    // ==============================
+    // 入力イベント（画面タップ・本体Aボタン・キーボード）
+    // ==============================
+    canvas.addEventListener("pointerdown", (event) => {
+      if (event.pointerType === "mouse" && event.button !== 0) return;
+
+      const rect = canvas.getBoundingClientRect();
+      const x = ((event.clientX - rect.left) / rect.width) * SCREEN_W;
+      const y = ((event.clientY - rect.top) / rect.height) * SCREEN_H;
+
+      if (gameState === "result") {
+        if (resultGuardTimer > 0) return;
+        const inRetry =
+          x >= RETRY_RECT.x &&
+          x <= RETRY_RECT.x + RETRY_RECT.w &&
+          y >= RETRY_RECT.y &&
+          y <= RETRY_RECT.y + RETRY_RECT.h;
+        if (inRetry) {
+          startGame();
+        }
+        return;
+      }
+
+      handleDrawAction();
+    });
+
+    // 本体のAボタン（押下時すぐ反応）
+    btnA.addEventListener("pointerdown", (event) => {
+      if (event.pointerType === "mouse" && event.button !== 0) return;
+      event.preventDefault();
+      btnA.classList.add("is-pressed");
+      handleDrawAction();
+    });
+
+    const releaseBtnA = () => btnA.classList.remove("is-pressed");
+    btnA.addEventListener("pointerup", releaseBtnA);
+    btnA.addEventListener("pointerleave", releaseBtnA);
+    btnA.addEventListener("pointercancel", releaseBtnA);
+
+    // 本体のBボタン（結果画面ではリトライ）
+    btnB.addEventListener("pointerdown", (event) => {
+      if (event.pointerType === "mouse" && event.button !== 0) return;
+      event.preventDefault();
+      btnB.classList.add("is-pressed");
+      if (gameState === "result" && resultGuardTimer <= 0) {
+        startGame();
+      }
+    });
+
+    const releaseBtnB = () => btnB.classList.remove("is-pressed");
+    btnB.addEventListener("pointerup", releaseBtnB);
+    btnB.addEventListener("pointerleave", releaseBtnB);
+    btnB.addEventListener("pointercancel", releaseBtnB);
+
+    // キーボード操作（Space / Z / A / Enterで停止＆開始）
+    window.addEventListener("keydown", (event) => {
+      if (event.repeat) return;
+      const key = event.key.toLowerCase();
+      if (key === " " || key === "z" || key === "a" || key === "enter") {
+        event.preventDefault();
+        btnA.classList.add("is-pressed");
+        handleDrawAction();
+      }
+    });
+
+    window.addEventListener("keyup", (event) => {
+      const key = event.key.toLowerCase();
+      if (key === " " || key === "z" || key === "a" || key === "enter") {
+        btnA.classList.remove("is-pressed");
+      }
+    });
+
+    // 音のオン/オフ切替
+    soundBtn.addEventListener("click", () => {
+      soundEnabled = !soundEnabled;
+      soundBtn.textContent = soundEnabled ? "SOUND: ON" : "SOUND: OFF";
+      soundBtn.classList.toggle("is-off", !soundEnabled);
+      soundBtn.setAttribute("aria-pressed", String(soundEnabled));
+      if (soundEnabled) {
+        playSquareTone(880, 0, 0.06, 0.07);
+      }
+    });
+
+    // 本体のSTART / RETRYボタン
+    startBtn.addEventListener("click", startGame);
+
+    window.addEventListener("resize", updateCanvasScale);
+
+    // 初期化とループ開始
+    updateCanvasScale();
+    requestAnimationFrame(gameLoop);
+  </script>
+</body>
+</html>
