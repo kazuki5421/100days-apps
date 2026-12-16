@@ -1,0 +1,1440 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Pocket Japan 04: Snow Shoveling</title>
+  <style>
+    /* ゲームボーイ本体（外装）用のグレー系・ボタン用カラー */
+    :root {
+      --gb-body: #d6d6ce;
+      --gb-body-shade: #b7b7ae;
+      --gb-bezel: #595d64;
+      --gb-bezel-dark: #41444a;
+      --gb-text: #444750;
+      --gb-ab-btn: #9f1d54;
+      --gb-ab-dark: #6c1138;
+      --gb-pill-btn: #6c7078;
+      --gb-pill-dark: #474a50;
+      --gb-led-on: #e53935;
+      --page-bg: #23262b;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: "Courier New", Consolas, "MS Gothic", monospace;
+      background-color: var(--page-bg);
+      color: var(--gb-text);
+      min-height: 100vh;
+      min-height: 100dvh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 12px 6px;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    /* ゲームボーイ本体フレーム */
+    .gb-shell {
+      background-color: var(--gb-body);
+      border: 3px solid var(--gb-body-shade);
+      border-radius: 16px 16px 48px 16px;
+      padding: 12px 14px 18px;
+      box-shadow: 0 14px 32px rgba(0, 0, 0, 0.45), inset 0 2px 0 rgba(255, 255, 255, 0.5);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      max-width: 100%;
+    }
+
+    /* 本体上部の溝デザイン */
+    .gb-top-bar {
+      width: 100%;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.64rem;
+      letter-spacing: 0.1em;
+      color: #696c72;
+      padding-bottom: 6px;
+      margin-bottom: 8px;
+      border-bottom: 2px solid var(--gb-body-shade);
+    }
+
+    /* 濃いグレーの液晶ベゼル */
+    .gb-bezel {
+      background-color: var(--gb-bezel);
+      border: 2px solid var(--gb-bezel-dark);
+      border-radius: 10px 10px 28px 10px;
+      padding: 10px 14px 12px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.35);
+    }
+
+    /* ベゼル上部の装飾ライン */
+    .bezel-header {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      margin-bottom: 8px;
+      font-size: 0.56rem;
+      letter-spacing: 0.08em;
+      color: #cfd3da;
+      white-space: nowrap;
+    }
+
+    .bezel-line {
+      flex: 1;
+      height: 4px;
+      border-top: 1px solid #9da3ad;
+      border-bottom: 1px solid #7f858f;
+    }
+
+    /* 電源ランプとCanvasを並べる領域 */
+    .screen-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    /* 赤い電源ランプ（BATTERY） */
+    .power-unit {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+      width: 24px;
+      flex-shrink: 0;
+    }
+
+    .power-led {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background-color: var(--gb-led-on);
+      border: 1px solid #351616;
+      box-shadow: 0 0 6px var(--gb-led-on);
+    }
+
+    .power-label {
+      font-size: 0.45rem;
+      letter-spacing: 0.04em;
+      color: #cfd3da;
+    }
+
+    /* 160x144 Canvasを収める液晶枠 */
+    .screen-frame {
+      border: 3px solid #2b2e33;
+      background-color: #9bbc0f;
+      line-height: 0;
+      box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.4);
+    }
+
+    /* 整数倍に拡大してもドットをくっきり保つ */
+    #game-canvas {
+      display: block;
+      image-rendering: pixelated;
+      image-rendering: crisp-edges;
+      cursor: pointer;
+      touch-action: none;
+    }
+
+    /* 液晶下のシリーズ・タイトルロゴ表示 */
+    .gb-brand {
+      width: 100%;
+      margin-top: 8px;
+      padding: 0 4px;
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      font-size: 0.78rem;
+      font-weight: bold;
+      letter-spacing: 0.12em;
+      color: var(--gb-text);
+    }
+
+    .gb-brand-sub {
+      font-size: 0.6rem;
+      letter-spacing: 0.08em;
+      opacity: 0.85;
+    }
+
+    /* 本体中段：操作可能な十字キーとA・Bボタン */
+    .gb-pad-area {
+      width: 100%;
+      margin-top: 12px;
+      padding: 0 8px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    /* 4方向タップ可能な十字キー */
+    .dpad {
+      position: relative;
+      width: 72px;
+      height: 72px;
+      flex-shrink: 0;
+    }
+
+    .dpad-btn {
+      position: absolute;
+      width: 24px;
+      height: 24px;
+      background-color: #3a3d42;
+      border: none;
+      color: #8b9098;
+      font-size: 0.55rem;
+      line-height: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      touch-action: manipulation;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18), 0 2px 0 rgba(0, 0, 0, 0.35);
+    }
+
+    .dpad-btn:active,
+    .dpad-btn.is-pressed {
+      background-color: #2b2e33;
+      transform: translateY(1px);
+    }
+
+    .dpad-up {
+      left: 24px;
+      top: 0;
+      border-radius: 4px 4px 0 0;
+    }
+
+    .dpad-down {
+      left: 24px;
+      top: 48px;
+      border-radius: 0 0 4px 4px;
+    }
+
+    .dpad-left {
+      left: 0;
+      top: 24px;
+      border-radius: 4px 0 0 4px;
+    }
+
+    .dpad-right {
+      left: 48px;
+      top: 24px;
+      border-radius: 0 4px 4px 0;
+    }
+
+    .dpad-center {
+      position: absolute;
+      width: 24px;
+      height: 24px;
+      left: 24px;
+      top: 24px;
+      background-color: #3a3d42;
+      pointer-events: none;
+    }
+
+    .dpad-center::after {
+      content: "";
+      position: absolute;
+      width: 12px;
+      height: 12px;
+      left: 6px;
+      top: 6px;
+      border-radius: 50%;
+      background-color: #2c2f34;
+    }
+
+    /* A・Bボタン（初代GB風の斜め配置。Aボタンで除雪） */
+    .ab-cluster {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      background-color: rgba(0, 0, 0, 0.05);
+      padding: 6px 12px 8px;
+      border-radius: 999px;
+      transform: rotate(-18deg);
+      flex-shrink: 0;
+    }
+
+    .ab-unit {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 3px;
+    }
+
+    .ab-btn {
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
+      background-color: var(--gb-ab-btn);
+      border: 2px solid var(--gb-ab-dark);
+      box-shadow: inset 0 2px 2px rgba(255, 255, 255, 0.25), 0 3px 0 var(--gb-ab-dark);
+      cursor: pointer;
+      touch-action: manipulation;
+      transition: transform 0.05s, box-shadow 0.05s;
+    }
+
+    .ab-btn:active,
+    .ab-btn.is-pressed {
+      transform: translateY(2px);
+      box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.35), 0 1px 0 var(--gb-ab-dark);
+    }
+
+    .ab-label {
+      font-size: 0.64rem;
+      font-weight: bold;
+      letter-spacing: 0.08em;
+      color: var(--gb-text);
+    }
+
+    /* 本体下段：SELECT / START風システムボタン群（SOUND・START） */
+    .gb-system-buttons {
+      width: 100%;
+      margin-top: 14px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .gb-btn {
+      font-family: inherit;
+      font-size: 0.72rem;
+      font-weight: bold;
+      letter-spacing: 0.08em;
+      color: #f4f4ef;
+      background-color: var(--gb-pill-btn);
+      border: 2px solid var(--gb-pill-dark);
+      border-radius: 999px;
+      padding: 7px 14px;
+      cursor: pointer;
+      touch-action: manipulation;
+      box-shadow: 0 3px 0 var(--gb-pill-dark);
+      transition: transform 0.08s, box-shadow 0.08s;
+      white-space: nowrap;
+    }
+
+    .gb-btn:active {
+      transform: translateY(2px);
+      box-shadow: 0 1px 0 var(--gb-pill-dark);
+    }
+
+    .gb-btn.is-off {
+      background-color: #93979e;
+      color: #ecece6;
+    }
+
+    /* スピーカー穴のスリット装飾 */
+    .speaker-grill {
+      width: 100%;
+      margin-top: 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 0 6px;
+      gap: 8px;
+    }
+
+    .hint-text {
+      font-size: 0.64rem;
+      color: #5d6066;
+    }
+
+    .grill-slots {
+      display: flex;
+      gap: 5px;
+      transform: rotate(-24deg);
+      flex-shrink: 0;
+    }
+
+    .grill-slot {
+      width: 4px;
+      height: 16px;
+      border-radius: 999px;
+      background-color: #9d9e96;
+      box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.35);
+    }
+
+    /* スマホ幅でも整数倍Canvasとボタンが収まるよう調整 */
+    @media (max-width: 460px) {
+      body {
+        padding: 6px 4px;
+      }
+
+      .gb-shell {
+        padding: 10px 8px 14px;
+        border-radius: 14px 14px 36px 14px;
+      }
+
+      .gb-bezel {
+        padding: 8px 8px 10px;
+      }
+
+      .screen-row {
+        flex-direction: column;
+        gap: 6px;
+      }
+
+      .power-unit {
+        width: 100%;
+        flex-direction: row;
+        justify-content: flex-start;
+        gap: 5px;
+      }
+
+      .dpad {
+        width: 66px;
+        height: 66px;
+      }
+
+      .dpad-btn {
+        width: 22px;
+        height: 22px;
+      }
+
+      .dpad-up {
+        left: 22px;
+      }
+
+      .dpad-down {
+        left: 22px;
+        top: 44px;
+      }
+
+      .dpad-left {
+        top: 22px;
+      }
+
+      .dpad-right {
+        left: 44px;
+        top: 22px;
+      }
+
+      .dpad-center {
+        width: 22px;
+        height: 22px;
+        left: 22px;
+        top: 22px;
+      }
+
+      .dpad-center::after {
+        width: 10px;
+        height: 10px;
+        left: 6px;
+        top: 6px;
+      }
+
+      .ab-btn {
+        width: 32px;
+        height: 32px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="gb-shell" aria-label="Pocket Japan Snow Shoveling">
+    <div class="gb-top-bar">
+      <span>◀ OFF・ON ▶</span>
+      <span>POCKET JAPAN #04</span>
+    </div>
+
+    <div class="gb-bezel">
+      <div class="bezel-header" aria-hidden="true">
+        <span class="bezel-line"></span>
+        <span>DOT MATRIX WITH STEREO SOUND</span>
+        <span class="bezel-line"></span>
+      </div>
+
+      <div class="screen-row">
+        <div class="power-unit" aria-hidden="true">
+          <span class="power-led"></span>
+          <span class="power-label">BATT</span>
+        </div>
+
+        <!-- 内部解像度はゲームボーイ実機と同じ160x144に固定 -->
+        <div class="screen-frame">
+          <canvas
+            id="game-canvas"
+            width="160"
+            height="144"
+            aria-label="Snow Shoveling Game Screen"
+          ></canvas>
+        </div>
+      </div>
+    </div>
+
+    <div class="gb-brand">
+      <span>POCKET JAPAN</span>
+      <span class="gb-brand-sub">SNOW SHOVELING</span>
+    </div>
+
+    <!-- 十字キー（移動）とA・Bボタン（Aで除雪） -->
+    <div class="gb-pad-area">
+      <div class="dpad" role="group" aria-label="Directional Pad">
+        <button id="dpad-up" class="dpad-btn dpad-up" type="button" data-dir="up" aria-label="Move Up">▲</button>
+        <button id="dpad-down" class="dpad-btn dpad-down" type="button" data-dir="down" aria-label="Move Down">▼</button>
+        <button id="dpad-left" class="dpad-btn dpad-left" type="button" data-dir="left" aria-label="Move Left">◀</button>
+        <button id="dpad-right" class="dpad-btn dpad-right" type="button" data-dir="right" aria-label="Move Right">▶</button>
+        <div class="dpad-center" aria-hidden="true"></div>
+      </div>
+
+      <div class="ab-cluster">
+        <div class="ab-unit">
+          <button id="btn-b" class="ab-btn" type="button" aria-label="B Button"></button>
+          <span class="ab-label">B</span>
+        </div>
+        <div class="ab-unit">
+          <button id="btn-a" class="ab-btn" type="button" aria-label="A Button Shovel"></button>
+          <span class="ab-label">A</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- 音ON/OFF・スタート/リトライボタン -->
+    <div class="gb-system-buttons">
+      <button id="sound-btn" class="gb-btn" type="button" aria-pressed="true">SOUND: ON</button>
+      <button id="start-btn" class="gb-btn" type="button">START</button>
+    </div>
+
+    <div class="speaker-grill">
+      <span class="hint-text">D-PAD: MOVE / [A]: SHOVEL!</span>
+      <div class="grill-slots" aria-hidden="true">
+        <span class="grill-slot"></span>
+        <span class="grill-slot"></span>
+        <span class="grill-slot"></span>
+        <span class="grill-slot"></span>
+        <span class="grill-slot"></span>
+      </div>
+    </div>
+  </main>
+
+  <script>
+    // ==============================
+    // 基本定数（解像度・GB4色・グリッド設定）
+    // ==============================
+    const SCREEN_W = 160;
+    const SCREEN_H = 144;
+    const GAME_DURATION = 45;
+    const GRID_COLS = 8;
+    const GRID_ROWS = 6;
+    const CELL_SIZE = 18;
+    const GRID_OFFSET_X = 8;  // (160 - 8 * 18) / 2 = 8
+    const GRID_OFFSET_Y = 26; // 上部HUD＋縁石の下に歩道グリッドを配置
+    const POINTS_PER_TILE = 10;
+    const HIGH_SCORE_KEY = "day011_gb_snow_highscore";
+
+    // ゲーム画面内はこの4色のみを使用
+    const GB = {
+      LIGHTEST: "#9bbc0f", // 0: 一番明るい緑（雪・ハイライト・背景）
+      LIGHT:    "#8bac0f", // 1: やや明るい緑（雪の陰・歩道目地）
+      DARK:     "#306230", // 2: 暗い緑（除雪済み歩道・コート）
+      DARKEST:  "#0f380f"  // 3: 最も暗い緑（文字・輪郭線）
+    };
+
+    const PALETTE_MAP = {
+      "0": GB.LIGHTEST,
+      "1": GB.LIGHT,
+      "2": GB.DARK,
+      "3": GB.DARKEST
+    };
+
+    // 結果画面内のリトライボタン領域
+    const RETRY_RECT = { x: 40, y: 116, w: 80, h: 18 };
+
+    // ==============================
+    // 3x5 ドットフォント定義（英語・記号）
+    // ==============================
+    const FONT_EN = {
+      "0": ["111", "101", "101", "101", "111"],
+      "1": ["010", "110", "010", "010", "111"],
+      "2": ["111", "001", "111", "100", "111"],
+      "3": ["111", "001", "111", "001", "111"],
+      "4": ["101", "101", "111", "001", "001"],
+      "5": ["111", "100", "111", "001", "111"],
+      "6": ["111", "100", "111", "101", "111"],
+      "7": ["111", "001", "001", "010", "010"],
+      "8": ["111", "101", "111", "101", "111"],
+      "9": ["111", "101", "111", "001", "111"],
+      "A": ["010", "101", "111", "101", "101"],
+      "B": ["110", "101", "110", "101", "110"],
+      "C": ["011", "100", "100", "100", "011"],
+      "D": ["110", "101", "101", "101", "110"],
+      "E": ["111", "100", "110", "100", "111"],
+      "F": ["111", "100", "110", "100", "100"],
+      "G": ["011", "100", "101", "101", "011"],
+      "H": ["101", "101", "111", "101", "101"],
+      "I": ["111", "010", "010", "010", "111"],
+      "J": ["001", "001", "001", "101", "010"],
+      "K": ["101", "101", "110", "101", "101"],
+      "L": ["100", "100", "100", "100", "111"],
+      "M": ["101", "111", "111", "101", "101"],
+      "N": ["110", "101", "101", "101", "101"],
+      "O": ["010", "101", "101", "101", "010"],
+      "P": ["110", "101", "110", "100", "100"],
+      "Q": ["010", "101", "101", "111", "011"],
+      "R": ["110", "101", "110", "101", "101"],
+      "S": ["011", "100", "010", "001", "110"],
+      "T": ["111", "010", "010", "010", "010"],
+      "U": ["101", "101", "101", "101", "111"],
+      "V": ["101", "101", "101", "101", "010"],
+      "W": ["101", "101", "111", "111", "101"],
+      "X": ["101", "101", "010", "101", "101"],
+      "Y": ["101", "101", "010", "010", "010"],
+      "Z": ["111", "001", "010", "100", "111"],
+      "!": ["010", "010", "010", "000", "010"],
+      ":": ["000", "010", "000", "010", "000"],
+      "+": ["000", "010", "111", "010", "000"],
+      "-": ["000", "000", "111", "000", "000"],
+      "/": ["001", "001", "010", "100", "100"], // タイトルの区切り用に追加
+      ".": ["000", "000", "000", "000", "010"],
+      "%": ["101", "001", "010", "100", "101"],
+      " ": ["000", "000", "000", "000", "000"]
+    };
+
+    // ==============================
+    // ドット絵スプライト定義
+    // ==============================
+    // 雪が積もった歩道マス（18x18ピクセル）
+    const SNOW_TILE_SPRITE = [
+      "111111111111111111",
+      "100000000000000001",
+      "100000333333000001",
+      "100033000000330001",
+      "100300000000003001",
+      "103000011000000301",
+      "103000000000010301",
+      "130000000000000031",
+      "130010000000000031",
+      "130000000011000031",
+      "130000000000000031",
+      "131000000000000131",
+      "103110000000011301",
+      "100331111111133001",
+      "100003333333300001",
+      "100000000000000001",
+      "111111111111111111",
+      "111111111111111111"
+    ];
+
+    // 除雪済みの歩道タイル（18x18ピクセル）
+    const PAVED_TILE_SPRITE = [
+      "111111111111111111",
+      "122222221222222221",
+      "122222221222222221",
+      "122212221222222221",
+      "122222221222212221",
+      "122222221222222221",
+      "122222221222222221",
+      "122222221222222221",
+      "111111111111111111",
+      "122222222222122221",
+      "122212222222122221",
+      "122222222222122221",
+      "122222222222122221",
+      "122222221222122221",
+      "122222222222122221",
+      "122222222222122221",
+      "111111111111111111",
+      "333333333333333333"
+    ];
+
+    // スコップを持った雪かき主人公（16x16ピクセル）
+    const PLAYER_SPRITE = [
+      "....333333......",
+      "...31111113.....",
+      "..3333333333....",
+      "..3000000003....",
+      "..3030000303.333",
+      "..3000000003.303",
+      "...30033003..303",
+      "..3222332223.313",
+      ".322220022223313",
+      ".32222002222333.",
+      ".303220022303...",
+      "..3322222233....",
+      "...32233223.....",
+      "...333..333.....",
+      "..3333..3333....",
+      "................"
+    ];
+
+    // DOM要素の取得
+    const canvas = document.getElementById("game-canvas");
+    const ctx = canvas.getContext("2d");
+    const soundBtn = document.getElementById("sound-btn");
+    const startBtn = document.getElementById("start-btn");
+    const btnA = document.getElementById("btn-a");
+    const btnB = document.getElementById("btn-b");
+    const dpadButtons = document.querySelectorAll(".dpad-btn");
+
+    // ゲーム状態管理
+    let gameState = "title"; // "title" | "playing" | "result"
+    let score = 0;
+    let clearedCount = 0;
+    let highScore = loadHighScore();
+    let isNewBest = false;
+    let timeLeft = GAME_DURATION;
+
+    // 歩道グリッド（true = 雪あり / false = 除雪済み）と再積雪タイマー
+    let grid = [];
+    let snowRefillTimer = 0;
+
+    // 主人公のグリッド座標とアクション演出
+    let playerCol = 3;
+    let playerRow = 3;
+    let playerFacing = 1; // -1: 左向き / 1: 右向き
+    let shovelAnimTimer = 0;
+    let stepBob = 0;
+
+    // 演出・パーティクル管理
+    let blinkTimer = 0;
+    let resultGuardTimer = 0;
+    let lastTimestamp = 0;
+    let particles = [];
+    let popups = [];
+    let refillMarks = [];
+
+    // 十字キー長押し移動用タイマー
+    let heldDir = null;
+    let holdRepeatTimer = 0;
+
+    // 音声管理（Web Audio API・矩形波）
+    let soundEnabled = true;
+    let audioCtx = null;
+
+    // ハイスコアをlocalStorageから読み込む
+    function loadHighScore() {
+      try {
+        const saved = Number(localStorage.getItem(HIGH_SCORE_KEY));
+        return Number.isFinite(saved) && saved > 0 ? saved : 0;
+      } catch (e) {
+        return 0;
+      }
+    }
+
+    // ハイスコアをlocalStorageへ保存する
+    function saveHighScore(value) {
+      try {
+        localStorage.setItem(HIGH_SCORE_KEY, String(value));
+      } catch (e) {}
+    }
+
+    // 画面幅・高さに収まる最大の整数倍スケール（1x〜3x）でCanvasを拡大表示
+    function updateCanvasScale() {
+      const isNarrow = window.innerWidth <= 460;
+      const horizMargin = isNarrow ? 34 : 96;
+      const vertMargin = isNarrow ? 260 : 280;
+      const maxByWidth = Math.floor((window.innerWidth - horizMargin) / SCREEN_W);
+      const maxByHeight = Math.floor((window.innerHeight - vertMargin) / SCREEN_H);
+      const scale = Math.max(1, Math.min(3, maxByWidth, maxByHeight));
+
+      canvas.style.width = `${SCREEN_W * scale}px`;
+      canvas.style.height = `${SCREEN_H * scale}px`;
+    }
+
+    // ==============================
+    // Web Audio API（矩形波サウンド）
+    // ==============================
+    function ensureAudioContext() {
+      if (!soundEnabled) return null;
+      try {
+        if (!audioCtx) {
+          const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+          audioCtx = new AudioContextClass();
+        }
+        if (audioCtx.state === "suspended") {
+          audioCtx.resume();
+        }
+        return audioCtx;
+      } catch (e) {
+        return null;
+      }
+    }
+
+    // 指定した周波数と長さの矩形波ノートを予約再生する
+    function playSquareTone(freq, startOffset, duration, volume = 0.08) {
+      const ac = ensureAudioContext();
+      if (!ac) return;
+
+      const now = ac.currentTime + startOffset;
+      const osc = ac.createOscillator();
+      const gain = ac.createGain();
+
+      osc.type = "square";
+      osc.frequency.setValueAtTime(freq, now);
+
+      gain.gain.setValueAtTime(volume, now);
+      gain.gain.setValueAtTime(volume, now + Math.max(0.01, duration - 0.012));
+      gain.gain.linearRampToValueAtTime(0.0001, now + duration);
+
+      osc.connect(gain);
+      gain.connect(ac.destination);
+      osc.start(now);
+      osc.stop(now + duration + 0.01);
+    }
+
+    // 開始音（明るい上昇アルペジオ）
+    function playStartSound() {
+      playSquareTone(523.25, 0.00, 0.07, 0.08);
+      playSquareTone(659.25, 0.07, 0.07, 0.08);
+      playSquareTone(783.99, 0.14, 0.07, 0.08);
+      playSquareTone(1046.5, 0.21, 0.15, 0.09);
+    }
+
+    // 移動音（雪の上を歩く軽いステップ音）
+    function playMoveSound() {
+      playSquareTone(210, 0.00, 0.025, 0.045);
+      playSquareTone(280, 0.02, 0.025, 0.04);
+    }
+
+    // 除雪音（スコップで雪をかく歯切れ良い音）
+    function playShovelSound() {
+      playSquareTone(340, 0.00, 0.035, 0.08);
+      playSquareTone(540, 0.03, 0.04, 0.08);
+      playSquareTone(820, 0.065, 0.055, 0.08);
+    }
+
+    // 終了音（タイムアップの下降フレーズ）
+    function playEndSound() {
+      playSquareTone(783.99, 0.00, 0.10, 0.09);
+      playSquareTone(659.25, 0.11, 0.10, 0.09);
+      playSquareTone(523.25, 0.22, 0.10, 0.09);
+      playSquareTone(392.00, 0.33, 0.28, 0.09);
+    }
+
+    // ==============================
+    // ドット文字・スプライト描画ユーティリティ
+    // ==============================
+    function measurePixelText(text, scale = 1) {
+      const len = String(text).length;
+      return len > 0 ? len * 4 * scale - scale : 0;
+    }
+
+    function drawPixelText(text, x, y, color, scale = 1, align = "left") {
+      const upper = String(text).toUpperCase();
+      const charStep = 4 * scale;
+      const totalWidth = measurePixelText(upper, scale);
+
+      let startX = Math.round(x);
+      if (align === "center") {
+        startX = Math.round(x - totalWidth / 2);
+      } else if (align === "right") {
+        startX = Math.round(x - totalWidth);
+      }
+      const startY = Math.round(y);
+
+      ctx.fillStyle = color;
+      for (let i = 0; i < upper.length; i += 1) {
+        const glyph = FONT_EN[upper[i]] || FONT_EN[" "];
+        const gx = startX + i * charStep;
+        for (let row = 0; row < 5; row += 1) {
+          for (let col = 0; col < 3; col += 1) {
+            if (glyph[row][col] === "1") {
+              ctx.fillRect(gx + col * scale, startY + row * scale, scale, scale);
+            }
+          }
+        }
+      }
+    }
+
+    // 文字列配列で定義したドットスプライトを整数座標で描画（左右反転対応）
+    function drawSprite(sprite, x, y, flipX = false) {
+      const startX = Math.round(x);
+      const startY = Math.round(y);
+      for (let row = 0; row < sprite.length; row += 1) {
+        const line = sprite[row];
+        const width = line.length;
+        for (let col = 0; col < width; col += 1) {
+          const ch = line[col];
+          if (ch === ".") continue;
+          const drawCol = flipX ? width - 1 - col : col;
+          ctx.fillStyle = PALETTE_MAP[ch];
+          ctx.fillRect(startX + drawCol, startY + row, 1, 1);
+        }
+      }
+    }
+
+    // 現在の除雪率（0〜100%）を算出
+    function getClearRate() {
+      const total = GRID_COLS * GRID_ROWS;
+      if (grid.length === 0) return 0;
+      let cleared = 0;
+      for (let r = 0; r < GRID_ROWS; r += 1) {
+        for (let c = 0; c < GRID_COLS; c += 1) {
+          if (!grid[r][c]) cleared += 1;
+        }
+      }
+      return Math.round((cleared / total) * 100);
+    }
+
+    // ==============================
+    // 画面描画（すべてGB4色・160x144）
+    // ==============================
+    // 画面上部のスコア・除雪率・残り時間HUD（Y: 0..12）
+    function drawHud() {
+      ctx.fillStyle = GB.DARKEST;
+      ctx.fillRect(0, 0, SCREEN_W, 13);
+
+      drawPixelText(`SC:${String(score).padStart(4, "0")}`, 4, 4, GB.LIGHTEST, 1, "left");
+      drawPixelText(`CL:${String(getClearRate()).padStart(3, " ")}%`, 80, 4, GB.LIGHT, 1, "center");
+
+      const remainSec = Math.ceil(Math.max(0, timeLeft));
+      const timeText = `TM:${String(remainSec).padStart(2, "0")}`;
+      const isUrgent = gameState === "playing" && remainSec <= 5 && Math.floor(blinkTimer * 6) % 2 === 0;
+      if (isUrgent) {
+        const badgeW = measurePixelText(timeText, 1) + 4;
+        ctx.fillStyle = GB.LIGHTEST;
+        ctx.fillRect(SCREEN_W - badgeW - 2, 2, badgeW, 9);
+        drawPixelText(timeText, SCREEN_W - 4, 4, GB.DARKEST, 1, "right");
+      } else {
+        drawPixelText(timeText, SCREEN_W - 4, 4, GB.LIGHTEST, 1, "right");
+      }
+    }
+
+    // 雪の積もった歩道グリッド・主人公・エフェクトを描く
+    function drawPlayfield() {
+      // 歩道周囲の雪積もりエリア（縁石の外側）
+      ctx.fillStyle = GB.LIGHTEST;
+      ctx.fillRect(0, 13, SCREEN_W, SCREEN_H - 13);
+
+      // 上側の雪壁ラインと歩道の縁石
+      ctx.fillStyle = GB.LIGHT;
+      ctx.fillRect(0, 19, SCREEN_W, 5);
+      ctx.fillStyle = GB.DARK;
+      ctx.fillRect(6, 24, SCREEN_W - 12, 2);
+      ctx.fillRect(6, 24, 2, GRID_ROWS * CELL_SIZE + 4);
+      ctx.fillRect(SCREEN_W - 8, 24, 2, GRID_ROWS * CELL_SIZE + 4);
+      ctx.fillRect(6, GRID_OFFSET_Y + GRID_ROWS * CELL_SIZE, SCREEN_W - 12, 3);
+
+      // 8x6 の歩道グリッドを描画
+      for (let r = 0; r < GRID_ROWS; r += 1) {
+        for (let c = 0; c < GRID_COLS; c += 1) {
+          const tx = GRID_OFFSET_X + c * CELL_SIZE;
+          const ty = GRID_OFFSET_Y + r * CELL_SIZE;
+          const sprite = grid[r][c] ? SNOW_TILE_SPRITE : PAVED_TILE_SPRITE;
+          drawSprite(sprite, tx, ty);
+        }
+      }
+
+      // 再積雪したマスの落下エフェクト
+      refillMarks.forEach((m) => {
+        const mx = GRID_OFFSET_X + m.col * CELL_SIZE + 9;
+        const my = GRID_OFFSET_Y + m.row * CELL_SIZE + 9 - Math.round(m.timer * 18);
+        ctx.fillStyle = GB.DARKEST;
+        ctx.fillRect(mx - 2, my, 5, 1);
+        ctx.fillRect(mx, my - 2, 1, 5);
+      });
+
+      // 主人公の描画（現在マスの上に足元を合わせて配置）
+      const px = GRID_OFFSET_X + playerCol * CELL_SIZE + 1;
+      const shovelShift = shovelAnimTimer > 0 ? playerFacing * 2 : 0;
+      const bobY = stepBob > 0 ? -1 : 0;
+      const py = GRID_OFFSET_Y + playerRow * CELL_SIZE + 1 + bobY;
+
+      // 主人公の選択マスを控えめな四隅ドットで示す
+      const cellX = GRID_OFFSET_X + playerCol * CELL_SIZE;
+      const cellY = GRID_OFFSET_Y + playerRow * CELL_SIZE;
+      ctx.fillStyle = GB.DARKEST;
+      ctx.fillRect(cellX + 1, cellY + 1, 2, 1);
+      ctx.fillRect(cellX + CELL_SIZE - 3, cellY + 1, 2, 1);
+      ctx.fillRect(cellX + 1, cellY + CELL_SIZE - 2, 2, 1);
+      ctx.fillRect(cellX + CELL_SIZE - 3, cellY + CELL_SIZE - 2, 2, 1);
+
+      drawSprite(PLAYER_SPRITE, px + shovelShift, py, playerFacing < 0);
+
+      // 除雪時に飛び散る雪の塊パーティクル
+      particles.forEach((pt) => {
+        ctx.fillStyle = pt.dark ? GB.DARKEST : GB.LIGHTEST;
+        ctx.fillRect(Math.round(pt.x), Math.round(pt.y), 2, 2);
+      });
+
+      // 得点ポップアップ
+      popups.forEach((p) => {
+        const pyText = Math.round(p.y);
+        const pw = measurePixelText(p.text, 1) + 4;
+        ctx.fillStyle = GB.LIGHTEST;
+        ctx.fillRect(Math.round(p.x - pw / 2), pyText - 1, pw, 7);
+        drawPixelText(p.text, p.x, pyText, GB.DARKEST, 1, "center");
+      });
+    }
+
+    // タイトル画面を描画（装飾だけの文字や囲み枠は入れない）
+    function drawTitleScreen() {
+      ctx.fillStyle = GB.LIGHTEST;
+      ctx.fillRect(0, 0, SCREEN_W, SCREEN_H);
+
+      // 上部タイトル帯
+      ctx.fillStyle = GB.DARKEST;
+      ctx.fillRect(0, 0, SCREEN_W, 30);
+      drawPixelText("SNOW SHOVELING", SCREEN_W / 2, 7, GB.LIGHTEST, 2, "center");
+      drawPixelText("POCKET JAPAN 04", SCREEN_W / 2, 21, GB.LIGHT, 1, "center");
+
+      // 中央に歩道マスと主人公アイコンを配置
+      const sampleY = 56;
+      drawSprite(PAVED_TILE_SPRITE, 53, sampleY);
+      drawSprite(SNOW_TILE_SPRITE, 71, sampleY);
+      drawSprite(SNOW_TILE_SPRITE, 89, sampleY);
+      const bob = Math.floor(blinkTimer * 3) % 2 === 0 ? 0 : 1;
+      drawSprite(PLAYER_SPRITE, 72, sampleY - 4 + bob, false);
+
+      // ハイスコアとルール案内
+      drawPixelText(
+        `BEST: ${String(highScore).padStart(4, "0")}`,
+        SCREEN_W / 2,
+        88,
+        GB.DARKEST,
+        1,
+        "center"
+      );
+      drawPixelText("45 SEC / CLEAR THE SNOW!", SCREEN_W / 2, 100, GB.DARK, 1, "center");
+
+      // 点滅する開始ボタン案内
+      if (Math.floor(blinkTimer * 2.5) % 2 === 0) {
+        ctx.fillStyle = GB.DARKEST;
+        ctx.fillRect(20, 116, 120, 16);
+        drawPixelText("TAP OR PRESS A!", SCREEN_W / 2, 122, GB.LIGHTEST, 1, "center");
+      }
+    }
+
+    // ランク判定（スコアに応じてS〜C）
+    function getRank(finalScore) {
+      if (finalScore >= 480) return "S";
+      if (finalScore >= 340) return "A";
+      if (finalScore >= 180) return "B";
+      return "C";
+    }
+
+    // 時間切れ時の結果画面を描画
+    function drawResultOverlay() {
+      ctx.fillStyle = GB.LIGHTEST;
+      ctx.fillRect(0, 0, SCREEN_W, SCREEN_H);
+
+      // 上部見出し帯
+      ctx.fillStyle = GB.DARKEST;
+      ctx.fillRect(0, 0, SCREEN_W, 24);
+      drawPixelText("TIME UP!", SCREEN_W / 2, 7, GB.LIGHTEST, 2, "center");
+
+      // 結果項目一覧
+      drawPixelText(`SCORE  : ${String(score).padStart(4, "0")}`, 20, 34, GB.DARKEST, 1, "left");
+      drawPixelText(`CLEARED: ${String(clearedCount).padStart(2, "0")}`, 20, 46, GB.DARK, 1, "left");
+      drawPixelText(`RATE   : ${String(getClearRate()).padStart(3, " ")}%`, 20, 58, GB.DARK, 1, "left");
+      drawPixelText(`BEST   : ${String(highScore).padStart(4, "0")}`, 20, 70, GB.DARKEST, 1, "left");
+
+      if (isNewBest) {
+        drawPixelText("NEW!", 142, 70, GB.DARKEST, 1, "right");
+      }
+
+      // ランク表示（S〜C）
+      drawPixelText("RANK", 20, 92, GB.DARKEST, 1, "left");
+      ctx.fillStyle = GB.DARKEST;
+      ctx.fillRect(62, 86, 22, 17);
+      drawPixelText(getRank(score), 73, 90, GB.LIGHTEST, 2, "center");
+
+      // リトライボタン
+      ctx.fillStyle = GB.DARKEST;
+      ctx.fillRect(RETRY_RECT.x, RETRY_RECT.y, RETRY_RECT.w, RETRY_RECT.h);
+      drawPixelText("RETRY", SCREEN_W / 2, RETRY_RECT.y + 7, GB.LIGHTEST, 1, "center");
+    }
+
+    // ==============================
+    // ゲーム進行ロジック
+    // ==============================
+    // 全マスに雪が積もった初期グリッドを作成
+    function initGrid() {
+      grid = [];
+      for (let r = 0; r < GRID_ROWS; r += 1) {
+        const row = [];
+        for (let c = 0; c < GRID_COLS; c += 1) {
+          row.push(true);
+        }
+        grid.push(row);
+      }
+    }
+
+    // 除雪済みかつ主人公が乗っていないマスからランダムに1マス選んで再積雪させる
+    function refillRandomSnow() {
+      const candidates = [];
+      for (let r = 0; r < GRID_ROWS; r += 1) {
+        for (let c = 0; c < GRID_COLS; c += 1) {
+          if (!grid[r][c] && !(r === playerRow && c === playerCol)) {
+            candidates.push({ r, c });
+          }
+        }
+      }
+      if (candidates.length === 0) return;
+
+      const picked = candidates[Math.floor(Math.random() * candidates.length)];
+      grid[picked.r][picked.c] = true;
+      refillMarks.push({ col: picked.c, row: picked.r, timer: 0.45 });
+    }
+
+    function startGame() {
+      ensureAudioContext();
+      gameState = "playing";
+      score = 0;
+      clearedCount = 0;
+      isNewBest = false;
+      timeLeft = GAME_DURATION;
+      playerCol = 3;
+      playerRow = 3;
+      playerFacing = 1;
+      shovelAnimTimer = 0;
+      stepBob = 0;
+      snowRefillTimer = 1.0;
+      resultGuardTimer = 0;
+      particles = [];
+      popups = [];
+      refillMarks = [];
+
+      initGrid();
+      startBtn.textContent = "RETRY";
+      playStartSound();
+    }
+
+    function finishGame() {
+      timeLeft = 0;
+      gameState = "result";
+      resultGuardTimer = 0.45; // 終了直後の誤リトライ防止
+      isNewBest = false;
+      if (score > highScore) {
+        highScore = score;
+        isNewBest = true;
+        saveHighScore(highScore);
+      }
+      playEndSound();
+    }
+
+    // 主人公を指定方向へ1マス移動する
+    function movePlayer(dir) {
+      if (gameState !== "playing") return;
+
+      let nextCol = playerCol;
+      let nextRow = playerRow;
+
+      if (dir === "up") nextRow -= 1;
+      else if (dir === "down") nextRow += 1;
+      else if (dir === "left") {
+        nextCol -= 1;
+        playerFacing = -1;
+      } else if (dir === "right") {
+        nextCol += 1;
+        playerFacing = 1;
+      }
+
+      // グリッド範囲内に収まる場合のみ移動
+      if (nextCol < 0 || nextCol >= GRID_COLS || nextRow < 0 || nextRow >= GRID_ROWS) {
+        return;
+      }
+
+      playerCol = nextCol;
+      playerRow = nextRow;
+      stepBob = 0.08;
+      playMoveSound();
+    }
+
+    // 今いる雪マスの上でAボタン（またはタップ）を押したときの除雪処理
+    function shovelCurrentTile() {
+      if (gameState === "title") {
+        startGame();
+        return;
+      }
+      if (gameState === "result") {
+        if (resultGuardTimer <= 0) startGame();
+        return;
+      }
+
+      shovelAnimTimer = 0.14;
+
+      // 雪が積もっているマスの上でのみ除雪してスコア加算
+      if (!grid[playerRow][playerCol]) {
+        return;
+      }
+
+      grid[playerRow][playerCol] = false;
+      clearedCount += 1;
+      score += POINTS_PER_TILE;
+
+      const cx = GRID_OFFSET_X + playerCol * CELL_SIZE + 9;
+      const cy = GRID_OFFSET_Y + playerRow * CELL_SIZE + 9;
+
+      // 雪の塊が飛び散るパーティクルを生成
+      for (let i = 0; i < 6; i += 1) {
+        const angle = (Math.PI * 2 * i) / 6 + Math.random() * 0.4;
+        const speed = 18 + Math.random() * 20;
+        particles.push({
+          x: cx,
+          y: cy,
+          vx: Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed - 12,
+          life: 0.32 + Math.random() * 0.12,
+          dark: i % 2 === 0
+        });
+      }
+
+      popups.push({
+        text: `+${POINTS_PER_TILE}`,
+        x: cx,
+        y: cy - 8,
+        timer: 0.4
+      });
+
+      playShovelSound();
+    }
+
+    // 毎フレームの状態更新
+    function update(dt) {
+      blinkTimer += dt;
+
+      if (gameState === "result") {
+        if (resultGuardTimer > 0) {
+          resultGuardTimer = Math.max(0, resultGuardTimer - dt);
+        }
+        return;
+      }
+
+      if (gameState !== "playing") return;
+
+      // 残り時間のカウントダウン
+      timeLeft -= dt;
+      if (timeLeft <= 0) {
+        finishGame();
+        return;
+      }
+
+      // 十字キー長押し時の連続移動
+      if (heldDir) {
+        holdRepeatTimer -= dt;
+        if (holdRepeatTimer <= 0) {
+          movePlayer(heldDir);
+          holdRepeatTimer = 0.14;
+        }
+      }
+
+      // 時間とともにランダムな除雪済みマスへ雪が積もり直す（後半ほどペース上昇）
+      const elapsedRatio = 1 - timeLeft / GAME_DURATION;
+      snowRefillTimer -= dt;
+      if (snowRefillTimer <= 0) {
+        refillRandomSnow();
+        snowRefillTimer = Math.max(0.55, 1.05 - elapsedRatio * 0.45);
+      }
+
+      if (shovelAnimTimer > 0) shovelAnimTimer = Math.max(0, shovelAnimTimer - dt);
+      if (stepBob > 0) stepBob = Math.max(0, stepBob - dt);
+
+      // エフェクト・パーティクル・ポップアップの更新
+      refillMarks.forEach((m) => {
+        m.timer -= dt;
+      });
+      refillMarks = refillMarks.filter((m) => m.timer > 0);
+
+      particles.forEach((pt) => {
+        pt.x += pt.vx * dt;
+        pt.y += pt.vy * dt;
+        pt.vy += 80 * dt;
+        pt.life -= dt;
+      });
+      particles = particles.filter((pt) => pt.life > 0);
+
+      popups.forEach((p) => {
+        p.y -= 18 * dt;
+        p.timer -= dt;
+      });
+      popups = popups.filter((p) => p.timer > 0);
+    }
+
+    // 1フレーム分の描画処理
+    function render() {
+      if (gameState === "title") {
+        drawTitleScreen();
+        return;
+      }
+
+      if (gameState === "result") {
+        drawResultOverlay();
+        return;
+      }
+
+      drawPlayfield();
+      drawHud();
+    }
+
+    // メインループ
+    function gameLoop(timestamp) {
+      if (!lastTimestamp) lastTimestamp = timestamp;
+      const dt = Math.min(0.05, (timestamp - lastTimestamp) / 1000);
+      lastTimestamp = timestamp;
+
+      update(dt);
+      render();
+      requestAnimationFrame(gameLoop);
+    }
+
+    // ==============================
+    // 入力イベント（画面タップ・本体十字キー・Aボタン・キーボード）
+    // ==============================
+    canvas.addEventListener("pointerdown", (event) => {
+      if (event.pointerType === "mouse" && event.button !== 0) return;
+
+      const rect = canvas.getBoundingClientRect();
+      const x = ((event.clientX - rect.left) / rect.width) * SCREEN_W;
+      const y = ((event.clientY - rect.top) / rect.height) * SCREEN_H;
+
+      if (gameState === "title") {
+        startGame();
+        return;
+      }
+
+      if (gameState === "result") {
+        if (resultGuardTimer > 0) return;
+        const inRetry =
+          x >= RETRY_RECT.x &&
+          x <= RETRY_RECT.x + RETRY_RECT.w &&
+          y >= RETRY_RECT.y &&
+          y <= RETRY_RECT.y + RETRY_RECT.h;
+        if (inRetry) {
+          startGame();
+        }
+        return;
+      }
+
+      // プレイ中の画面タップ判定
+      const col = Math.floor((x - GRID_OFFSET_X) / CELL_SIZE);
+      const row = Math.floor((y - GRID_OFFSET_Y) / CELL_SIZE);
+
+      // グリッド外をタップした場合は除雪アクション
+      if (col < 0 || col >= GRID_COLS || row < 0 || row >= GRID_ROWS) {
+        shovelCurrentTile();
+        return;
+      }
+
+      // 主人公がいるマスをタップしたら除雪、別のマスならその方向へ1マス移動
+      if (col === playerCol && row === playerRow) {
+        shovelCurrentTile();
+        return;
+      }
+
+      const dx = col - playerCol;
+      const dy = row - playerRow;
+      if (Math.abs(dx) >= Math.abs(dy)) {
+        movePlayer(dx > 0 ? "right" : "left");
+      } else {
+        movePlayer(dy > 0 ? "down" : "up");
+      }
+    });
+
+    // 本体の十字キー（上下左右ボタン）
+    dpadButtons.forEach((btn) => {
+      const dir = btn.dataset.dir;
+      btn.addEventListener("pointerdown", (event) => {
+        if (event.pointerType === "mouse" && event.button !== 0) return;
+        event.preventDefault();
+        btn.classList.add("is-pressed");
+        heldDir = dir;
+        holdRepeatTimer = 0.24;
+        movePlayer(dir);
+      });
+
+      const releaseDpad = () => {
+        btn.classList.remove("is-pressed");
+        if (heldDir === dir) heldDir = null;
+      };
+      btn.addEventListener("pointerup", releaseDpad);
+      btn.addEventListener("pointerleave", releaseDpad);
+      btn.addEventListener("pointercancel", releaseDpad);
+    });
+
+    // 本体のAボタン（押下時すぐ除雪）
+    btnA.addEventListener("pointerdown", (event) => {
+      if (event.pointerType === "mouse" && event.button !== 0) return;
+      event.preventDefault();
+      btnA.classList.add("is-pressed");
+      shovelCurrentTile();
+    });
+
+    const releaseBtnA = () => btnA.classList.remove("is-pressed");
+    btnA.addEventListener("pointerup", releaseBtnA);
+    btnA.addEventListener("pointerleave", releaseBtnA);
+    btnA.addEventListener("pointercancel", releaseBtnA);
+
+    // 本体のBボタン（結果画面ではリトライ）
+    btnB.addEventListener("pointerdown", (event) => {
+      if (event.pointerType === "mouse" && event.button !== 0) return;
+      event.preventDefault();
+      btnB.classList.add("is-pressed");
+      if (gameState === "result" && resultGuardTimer <= 0) {
+        startGame();
+      }
+    });
+
+    const releaseBtnB = () => btnB.classList.remove("is-pressed");
+    btnB.addEventListener("pointerup", releaseBtnB);
+    btnB.addEventListener("pointerleave", releaseBtnB);
+    btnB.addEventListener("pointercancel", releaseBtnB);
+
+    // キーボード操作（矢印/WASDで移動、Space/Z/Enterで除雪＆開始）
+    window.addEventListener("keydown", (event) => {
+      const key = event.key.toLowerCase();
+      if (key === "arrowup" || key === "w") {
+        event.preventDefault();
+        movePlayer("up");
+      } else if (key === "arrowdown" || key === "s") {
+        event.preventDefault();
+        movePlayer("down");
+      } else if (key === "arrowleft" || key === "a") {
+        event.preventDefault();
+        movePlayer("left");
+      } else if (key === "arrowright" || key === "d") {
+        event.preventDefault();
+        movePlayer("right");
+      } else if (key === " " || key === "z" || key === "enter") {
+        if (event.repeat) return;
+        event.preventDefault();
+        btnA.classList.add("is-pressed");
+        shovelCurrentTile();
+      }
+    });
+
+    window.addEventListener("keyup", (event) => {
+      const key = event.key.toLowerCase();
+      if (key === " " || key === "z" || key === "enter") {
+        btnA.classList.remove("is-pressed");
+      }
+    });
+
+    // 音のオン/オフ切替
+    soundBtn.addEventListener("click", () => {
+      soundEnabled = !soundEnabled;
+      soundBtn.textContent = soundEnabled ? "SOUND: ON" : "SOUND: OFF";
+      soundBtn.classList.toggle("is-off", !soundEnabled);
+      soundBtn.setAttribute("aria-pressed", String(soundEnabled));
+      if (soundEnabled) {
+        playSquareTone(880, 0, 0.06, 0.07);
+      }
+    });
+
+    // 本体のSTART / RETRYボタン
+    startBtn.addEventListener("click", startGame);
+
+    window.addEventListener("resize", updateCanvasScale);
+
+    // 初期化とループ開始
+    updateCanvasScale();
+    requestAnimationFrame(gameLoop);
+  </script>
+</body>
+</html>
