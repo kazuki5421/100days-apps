@@ -1,0 +1,1549 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Pocket Japan 05: Train Transfer</title>
+  <style>
+    /* ゲームボーイ本体（外装）用のグレー系・ボタン用カラー */
+    :root {
+      --gb-body: #d6d6ce;
+      --gb-body-shade: #b7b7ae;
+      --gb-bezel: #595d64;
+      --gb-bezel-dark: #41444a;
+      --gb-text: #444750;
+      --gb-ab-btn: #9f1d54;
+      --gb-ab-dark: #6c1138;
+      --gb-pill-btn: #6c7078;
+      --gb-pill-dark: #474a50;
+      --gb-led-on: #e53935;
+      --page-bg: #23262b;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: "Courier New", Consolas, "MS Gothic", monospace;
+      background-color: var(--page-bg);
+      color: var(--gb-text);
+      min-height: 100vh;
+      min-height: 100dvh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 12px 6px;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    /* ゲームボーイ本体フレーム */
+    .gb-shell {
+      background-color: var(--gb-body);
+      border: 3px solid var(--gb-body-shade);
+      border-radius: 16px 16px 48px 16px;
+      padding: 12px 14px 18px;
+      box-shadow: 0 14px 32px rgba(0, 0, 0, 0.45), inset 0 2px 0 rgba(255, 255, 255, 0.5);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      max-width: 100%;
+    }
+
+    /* 本体上部の溝デザイン */
+    .gb-top-bar {
+      width: 100%;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.64rem;
+      letter-spacing: 0.1em;
+      color: #696c72;
+      padding-bottom: 6px;
+      margin-bottom: 8px;
+      border-bottom: 2px solid var(--gb-body-shade);
+    }
+
+    /* 濃いグレーの液晶ベゼル */
+    .gb-bezel {
+      background-color: var(--gb-bezel);
+      border: 2px solid var(--gb-bezel-dark);
+      border-radius: 10px 10px 28px 10px;
+      padding: 10px 14px 12px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.35);
+    }
+
+    /* ベゼル上部の装飾ライン */
+    .bezel-header {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      margin-bottom: 8px;
+      font-size: 0.56rem;
+      letter-spacing: 0.08em;
+      color: #cfd3da;
+      white-space: nowrap;
+    }
+
+    .bezel-line {
+      flex: 1;
+      height: 4px;
+      border-top: 1px solid #9da3ad;
+      border-bottom: 1px solid #7f858f;
+    }
+
+    /* 電源ランプとCanvasを並べる領域 */
+    .screen-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    /* 赤い電源ランプ（BATTERY） */
+    .power-unit {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+      width: 24px;
+      flex-shrink: 0;
+    }
+
+    .power-led {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background-color: var(--gb-led-on);
+      border: 1px solid #351616;
+      box-shadow: 0 0 6px var(--gb-led-on);
+    }
+
+    .power-label {
+      font-size: 0.45rem;
+      letter-spacing: 0.04em;
+      color: #cfd3da;
+    }
+
+    /* 160x144 Canvasを収める液晶枠 */
+    .screen-frame {
+      border: 3px solid #2b2e33;
+      background-color: #9bbc0f;
+      line-height: 0;
+      box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.4);
+    }
+
+    /* 整数倍に拡大してもドットをくっきり保つ */
+    #game-canvas {
+      display: block;
+      image-rendering: pixelated;
+      image-rendering: crisp-edges;
+      cursor: pointer;
+      touch-action: none;
+    }
+
+    /* 液晶下のシリーズ・タイトルロゴ表示 */
+    .gb-brand {
+      width: 100%;
+      margin-top: 8px;
+      padding: 0 4px;
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      font-size: 0.78rem;
+      font-weight: bold;
+      letter-spacing: 0.12em;
+      color: var(--gb-text);
+    }
+
+    .gb-brand-sub {
+      font-size: 0.6rem;
+      letter-spacing: 0.08em;
+      opacity: 0.85;
+    }
+
+    /* 本体中段：操作可能な十字キーとA・Bボタン */
+    .gb-pad-area {
+      width: 100%;
+      margin-top: 12px;
+      padding: 0 8px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    /* 4方向タップ可能な十字キー */
+    .dpad {
+      position: relative;
+      width: 72px;
+      height: 72px;
+      flex-shrink: 0;
+    }
+
+    .dpad-btn {
+      position: absolute;
+      width: 24px;
+      height: 24px;
+      background-color: #3a3d42;
+      border: none;
+      color: #8b9098;
+      font-size: 0.55rem;
+      line-height: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      touch-action: manipulation;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18), 0 2px 0 rgba(0, 0, 0, 0.35);
+    }
+
+    .dpad-btn:active,
+    .dpad-btn.is-pressed {
+      background-color: #2b2e33;
+      transform: translateY(1px);
+    }
+
+    .dpad-up {
+      left: 24px;
+      top: 0;
+      border-radius: 4px 4px 0 0;
+    }
+
+    .dpad-down {
+      left: 24px;
+      top: 48px;
+      border-radius: 0 0 4px 4px;
+    }
+
+    .dpad-left {
+      left: 0;
+      top: 24px;
+      border-radius: 4px 0 0 4px;
+    }
+
+    .dpad-right {
+      left: 48px;
+      top: 24px;
+      border-radius: 0 4px 4px 0;
+    }
+
+    .dpad-center {
+      position: absolute;
+      width: 24px;
+      height: 24px;
+      left: 24px;
+      top: 24px;
+      background-color: #3a3d42;
+      pointer-events: none;
+    }
+
+    .dpad-center::after {
+      content: "";
+      position: absolute;
+      width: 12px;
+      height: 12px;
+      left: 6px;
+      top: 6px;
+      border-radius: 50%;
+      background-color: #2c2f34;
+    }
+
+    /* A・Bボタン（初代GB風の斜め配置） */
+    .ab-cluster {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      background-color: rgba(0, 0, 0, 0.05);
+      padding: 6px 12px 8px;
+      border-radius: 999px;
+      transform: rotate(-18deg);
+      flex-shrink: 0;
+    }
+
+    .ab-unit {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 3px;
+    }
+
+    .ab-btn {
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
+      background-color: var(--gb-ab-btn);
+      border: 2px solid var(--gb-ab-dark);
+      box-shadow: inset 0 2px 2px rgba(255, 255, 255, 0.25), 0 3px 0 var(--gb-ab-dark);
+      cursor: pointer;
+      touch-action: manipulation;
+      transition: transform 0.05s, box-shadow 0.05s;
+    }
+
+    .ab-btn:active,
+    .ab-btn.is-pressed {
+      transform: translateY(2px);
+      box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.35), 0 1px 0 var(--gb-ab-dark);
+    }
+
+    .ab-label {
+      font-size: 0.64rem;
+      font-weight: bold;
+      letter-spacing: 0.08em;
+      color: var(--gb-text);
+    }
+
+    /* 本体下段：SELECT / START風システムボタン群（SOUND・START） */
+    .gb-system-buttons {
+      width: 100%;
+      margin-top: 14px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .gb-btn {
+      font-family: inherit;
+      font-size: 0.72rem;
+      font-weight: bold;
+      letter-spacing: 0.08em;
+      color: #f4f4ef;
+      background-color: var(--gb-pill-btn);
+      border: 2px solid var(--gb-pill-dark);
+      border-radius: 999px;
+      padding: 7px 14px;
+      cursor: pointer;
+      touch-action: manipulation;
+      box-shadow: 0 3px 0 var(--gb-pill-dark);
+      transition: transform 0.08s, box-shadow 0.08s;
+      white-space: nowrap;
+    }
+
+    .gb-btn:active {
+      transform: translateY(2px);
+      box-shadow: 0 1px 0 var(--gb-pill-dark);
+    }
+
+    .gb-btn.is-off {
+      background-color: #93979e;
+      color: #ecece6;
+    }
+
+    /* スピーカー穴のスリット装飾 */
+    .speaker-grill {
+      width: 100%;
+      margin-top: 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 0 6px;
+      gap: 8px;
+    }
+
+    .hint-text {
+      font-size: 0.64rem;
+      color: #5d6066;
+    }
+
+    .grill-slots {
+      display: flex;
+      gap: 5px;
+      transform: rotate(-24deg);
+      flex-shrink: 0;
+    }
+
+    .grill-slot {
+      width: 4px;
+      height: 16px;
+      border-radius: 999px;
+      background-color: #9d9e96;
+      box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.35);
+    }
+
+    /* スマホ幅でも整数倍Canvasとボタンが収まるよう調整 */
+    @media (max-width: 460px) {
+      body {
+        padding: 6px 4px;
+      }
+
+      .gb-shell {
+        padding: 10px 8px 14px;
+        border-radius: 14px 14px 36px 14px;
+      }
+
+      .gb-bezel {
+        padding: 8px 8px 10px;
+      }
+
+      .screen-row {
+        flex-direction: column;
+        gap: 6px;
+      }
+
+      .power-unit {
+        width: 100%;
+        flex-direction: row;
+        justify-content: flex-start;
+        gap: 5px;
+      }
+
+      .dpad {
+        width: 66px;
+        height: 66px;
+      }
+
+      .dpad-btn {
+        width: 22px;
+        height: 22px;
+      }
+
+      .dpad-up {
+        left: 22px;
+      }
+
+      .dpad-down {
+        left: 22px;
+        top: 44px;
+      }
+
+      .dpad-left {
+        top: 22px;
+      }
+
+      .dpad-right {
+        left: 44px;
+        top: 22px;
+      }
+
+      .dpad-center {
+        width: 22px;
+        height: 22px;
+        left: 22px;
+        top: 22px;
+      }
+
+      .dpad-center::after {
+        width: 10px;
+        height: 10px;
+        left: 6px;
+        top: 6px;
+      }
+
+      .ab-btn {
+        width: 32px;
+        height: 32px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="gb-shell" aria-label="Pocket Japan Train Transfer">
+    <div class="gb-top-bar">
+      <span>◀ OFF・ON ▶</span>
+      <span>POCKET JAPAN #05</span>
+    </div>
+
+    <div class="gb-bezel">
+      <div class="bezel-header" aria-hidden="true">
+        <span class="bezel-line"></span>
+        <span>DOT MATRIX WITH STEREO SOUND</span>
+        <span class="bezel-line"></span>
+      </div>
+
+      <div class="screen-row">
+        <div class="power-unit" aria-hidden="true">
+          <span class="power-led"></span>
+          <span class="power-label">BATT</span>
+        </div>
+
+        <!-- 内部解像度はゲームボーイ実機と同じ160x144に固定 -->
+        <div class="screen-frame">
+          <canvas
+            id="game-canvas"
+            width="160"
+            height="144"
+            aria-label="Train Transfer Game Screen"
+          ></canvas>
+        </div>
+      </div>
+    </div>
+
+    <div class="gb-brand">
+      <span>POCKET JAPAN</span>
+      <span class="gb-brand-sub">TRAIN TRANSFER</span>
+    </div>
+
+    <!-- 十字キー（隣駅へ移動）とA・Bボタン -->
+    <div class="gb-pad-area">
+      <div class="dpad" role="group" aria-label="Directional Pad">
+        <button id="dpad-up" class="dpad-btn dpad-up" type="button" data-dir="up" aria-label="Move Up">▲</button>
+        <button id="dpad-down" class="dpad-btn dpad-down" type="button" data-dir="down" aria-label="Move Down">▼</button>
+        <button id="dpad-left" class="dpad-btn dpad-left" type="button" data-dir="left" aria-label="Move Left">◀</button>
+        <button id="dpad-right" class="dpad-btn dpad-right" type="button" data-dir="right" aria-label="Move Right">▶</button>
+        <div class="dpad-center" aria-hidden="true"></div>
+      </div>
+
+      <div class="ab-cluster">
+        <div class="ab-unit">
+          <button id="btn-b" class="ab-btn" type="button" aria-label="B Button"></button>
+          <span class="ab-label">B</span>
+        </div>
+        <div class="ab-unit">
+          <button id="btn-a" class="ab-btn" type="button" aria-label="A Button"></button>
+          <span class="ab-label">A</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- 音ON/OFF・スタート/リトライボタン -->
+    <div class="gb-system-buttons">
+      <button id="sound-btn" class="gb-btn" type="button" aria-pressed="true">SOUND: ON</button>
+      <button id="start-btn" class="gb-btn" type="button">START</button>
+    </div>
+
+    <div class="speaker-grill">
+      <span class="hint-text">D-PAD OR TAP NEXT STATION!</span>
+      <div class="grill-slots" aria-hidden="true">
+        <span class="grill-slot"></span>
+        <span class="grill-slot"></span>
+        <span class="grill-slot"></span>
+        <span class="grill-slot"></span>
+        <span class="grill-slot"></span>
+      </div>
+    </div>
+  </main>
+
+  <script>
+    // ==============================
+    // 基本定数（解像度・GB4色・ゲームパラメータ）
+    // ==============================
+    const SCREEN_W = 160;
+    const SCREEN_H = 144;
+    const GAME_DURATION = 45;
+    const ARRIVAL_BASE_POINTS = 200; // 最短経路で到着したときの基本得点
+    const DETOUR_PENALTY = 35;       // 最短手数を超えた1手ごとの減点
+    const HIGH_SCORE_KEY = "day012_gb_train_highscore";
+
+    // ゲーム画面内はこの4色のみを使用
+    const GB = {
+      LIGHTEST: "#9bbc0f", // 0: 一番明るい緑（背景・駅中心・ハイライト）
+      LIGHT:    "#8bac0f", // 1: やや明るい緑（目的地バー・路線補助）
+      DARK:     "#306230", // 2: 暗い緑（線路・駅枠）
+      DARKEST:  "#0f380f"  // 3: 最も暗い緑（文字・本線・電車）
+    };
+
+    // 結果画面内のリトライボタン領域
+    const RETRY_RECT = { x: 40, y: 116, w: 80, h: 18 };
+
+    // ==============================
+    // 3x5 ドットフォント定義（英語・記号）
+    // ==============================
+    const FONT_EN = {
+      "0": ["111", "101", "101", "101", "111"],
+      "1": ["010", "110", "010", "010", "111"],
+      "2": ["111", "001", "111", "100", "111"],
+      "3": ["111", "001", "111", "001", "111"],
+      "4": ["101", "101", "111", "001", "001"],
+      "5": ["111", "100", "111", "001", "111"],
+      "6": ["111", "100", "111", "101", "111"],
+      "7": ["111", "001", "001", "010", "010"],
+      "8": ["111", "101", "111", "101", "111"],
+      "9": ["111", "101", "111", "001", "111"],
+      "A": ["010", "101", "111", "101", "101"],
+      "B": ["110", "101", "110", "101", "110"],
+      "C": ["011", "100", "100", "100", "011"],
+      "D": ["110", "101", "101", "101", "110"],
+      "E": ["111", "100", "110", "100", "111"],
+      "F": ["111", "100", "110", "100", "100"],
+      "G": ["011", "100", "101", "101", "011"],
+      "H": ["101", "101", "111", "101", "101"],
+      "I": ["111", "010", "010", "010", "111"],
+      "J": ["001", "001", "001", "101", "010"],
+      "K": ["101", "101", "110", "101", "101"],
+      "L": ["100", "100", "100", "100", "111"],
+      "M": ["101", "111", "111", "101", "101"],
+      "N": ["110", "101", "101", "101", "101"],
+      "O": ["010", "101", "101", "101", "010"],
+      "P": ["110", "101", "110", "100", "100"],
+      "Q": ["010", "101", "101", "111", "011"],
+      "R": ["110", "101", "110", "101", "101"],
+      "S": ["011", "100", "010", "001", "110"],
+      "T": ["111", "010", "010", "010", "010"],
+      "U": ["101", "101", "101", "101", "111"],
+      "V": ["101", "101", "101", "101", "010"],
+      "W": ["101", "101", "111", "111", "101"],
+      "X": ["101", "101", "010", "101", "101"],
+      "Y": ["101", "101", "010", "010", "010"],
+      "Z": ["111", "001", "010", "100", "111"],
+      "!": ["010", "010", "010", "000", "010"],
+      ":": ["000", "010", "000", "010", "000"],
+      "+": ["000", "010", "111", "010", "000"],
+      "-": ["000", "000", "111", "000", "000"],
+      "/": ["001", "001", "010", "100", "100"], // STEP表示の区切り用に追加
+      ".": ["000", "000", "000", "000", "010"],
+      " ": ["000", "000", "000", "000", "000"]
+    };
+
+    // ==============================
+    // 固定路線データ（9駅・上下左右で直感的に移動可能）
+    // D-E間のみ線路がなく、遠回りや乗り換えルート判断が生まれる構成
+    // ==============================
+    const STATIONS = [
+      {
+        id: "A",
+        name: "STA. A",
+        x: 24,
+        y: 43,
+        labelX: 24,
+        labelY: 31,
+        align: "center",
+        neighbors: { right: "B", down: "D" }
+      },
+      {
+        id: "B",
+        name: "STA. B",
+        x: 80,
+        y: 43,
+        labelX: 80,
+        labelY: 31,
+        align: "center",
+        neighbors: { left: "A", right: "C", down: "E" }
+      },
+      {
+        id: "C",
+        name: "STA. C",
+        x: 136,
+        y: 43,
+        labelX: 136,
+        labelY: 31,
+        align: "center",
+        neighbors: { left: "B", down: "F" }
+      },
+      {
+        id: "D",
+        name: "STA. D",
+        x: 24,
+        y: 83,
+        labelX: 32,
+        labelY: 81,
+        align: "left",
+        neighbors: { up: "A", down: "G" }
+      },
+      {
+        id: "E",
+        name: "STA. E",
+        x: 80,
+        y: 83,
+        labelX: 75, // STA. D のラベルと重ならないよう、駅の左下に置く
+        labelY: 90,
+        align: "right",
+        neighbors: { up: "B", down: "H", right: "F" }
+      },
+      {
+        id: "F",
+        name: "STA. F",
+        x: 136,
+        y: 83,
+        labelX: 130,
+        labelY: 72,
+        align: "right",
+        neighbors: { up: "C", left: "E", down: "I" }
+      },
+      {
+        id: "G",
+        name: "STA. G",
+        x: 24,
+        y: 123,
+        labelX: 24,
+        labelY: 132,
+        align: "center",
+        neighbors: { up: "D", right: "H" }
+      },
+      {
+        id: "H",
+        name: "STA. H",
+        x: 80,
+        y: 123,
+        labelX: 80,
+        labelY: 132,
+        align: "center",
+        neighbors: { left: "G", up: "E", right: "I" }
+      },
+      {
+        id: "I",
+        name: "STA. I",
+        x: 136,
+        y: 123,
+        labelX: 136,
+        labelY: 132,
+        align: "center",
+        neighbors: { up: "F", left: "H" }
+      }
+    ];
+
+    // 路線区間リスト（type: "main"=本線太線 / "loop"=環状複線 / "branch"=支線破線）
+    const TRACKS = [
+      { from: "A", to: "B", type: "main" },
+      { from: "B", to: "E", type: "main" },
+      { from: "E", to: "F", type: "main" },
+      { from: "F", to: "I", type: "main" },
+      { from: "A", to: "D", type: "loop" },
+      { from: "D", to: "G", type: "loop" },
+      { from: "G", to: "H", type: "loop" },
+      { from: "H", to: "E", type: "loop" },
+      { from: "B", to: "C", type: "branch" },
+      { from: "C", to: "F", type: "branch" },
+      { from: "H", to: "I", type: "branch" }
+    ];
+
+    // DOM要素の取得
+    const canvas = document.getElementById("game-canvas");
+    const ctx = canvas.getContext("2d");
+    const soundBtn = document.getElementById("sound-btn");
+    const startBtn = document.getElementById("start-btn");
+    const btnA = document.getElementById("btn-a");
+    const btnB = document.getElementById("btn-b");
+    const dpadButtons = document.querySelectorAll(".dpad-btn");
+
+    // ゲーム状態管理
+    let gameState = "title"; // "title" | "playing" | "result"
+    let score = 0;
+    let reachedCount = 0;
+    let shortestCount = 0;
+    let highScore = loadHighScore();
+    let isNewBest = false;
+    let timeLeft = GAME_DURATION;
+
+    // 現在の路線進行状態
+    let currentStationId = "E";
+    let targetStationId = "A";
+    let optimalSteps = 2;
+    let takenSteps = 0;
+    let traveledEdges = []; // 現在の区間で通ったエッジキー
+
+    // 電車スライド移動・演出管理
+    let trainAnim = null; // { fromX, fromY, toX, toY, progress }
+    let arrivalFlashTimer = 0;
+    let blinkTimer = 0;
+    let resultGuardTimer = 0;
+    let lastTimestamp = 0;
+    let popups = [];
+
+    // 音声管理（Web Audio API・矩形波）
+    let soundEnabled = true;
+    let audioCtx = null;
+
+    // 駅IDから駅オブジェクトを取得
+    function getStation(id) {
+      return STATIONS.find((st) => st.id === id);
+    }
+
+    // 2駅間のエッジ識別キー（順不同）を生成
+    function makeEdgeKey(id1, id2) {
+      return id1 < id2 ? `${id1}-${id2}` : `${id2}-${id1}`;
+    }
+
+    // 幅優先探索（BFS）で2駅間の最短手数を算出
+    function getShortestDistance(startId, goalId) {
+      if (startId === goalId) return 0;
+      const visited = new Set([startId]);
+      const queue = [{ id: startId, dist: 0 }];
+
+      while (queue.length > 0) {
+        const current = queue.shift();
+        const st = getStation(current.id);
+        const nextIds = Object.values(st.neighbors);
+        for (let i = 0; i < nextIds.length; i += 1) {
+          const nextId = nextIds[i];
+          if (nextId === goalId) {
+            return current.dist + 1;
+          }
+          if (!visited.has(nextId)) {
+            visited.add(nextId);
+            queue.push({ id: nextId, dist: current.dist + 1 });
+          }
+        }
+      }
+      return 1;
+    }
+
+    // ハイスコアをlocalStorageから読み込む
+    function loadHighScore() {
+      try {
+        const saved = Number(localStorage.getItem(HIGH_SCORE_KEY));
+        return Number.isFinite(saved) && saved > 0 ? saved : 0;
+      } catch (e) {
+        return 0;
+      }
+    }
+
+    // ハイスコアをlocalStorageへ保存する
+    function saveHighScore(value) {
+      try {
+        localStorage.setItem(HIGH_SCORE_KEY, String(value));
+      } catch (e) {}
+    }
+
+    // 画面幅・高さに収まる最大の整数倍スケール（1x〜3x）でCanvasを拡大表示
+    function updateCanvasScale() {
+      const isNarrow = window.innerWidth <= 460;
+      const horizMargin = isNarrow ? 34 : 96;
+      const vertMargin = isNarrow ? 260 : 280;
+      const maxByWidth = Math.floor((window.innerWidth - horizMargin) / SCREEN_W);
+      const maxByHeight = Math.floor((window.innerHeight - vertMargin) / SCREEN_H);
+      const scale = Math.max(1, Math.min(3, maxByWidth, maxByHeight));
+
+      canvas.style.width = `${SCREEN_W * scale}px`;
+      canvas.style.height = `${SCREEN_H * scale}px`;
+    }
+
+    // ==============================
+    // Web Audio API（矩形波サウンド）
+    // ==============================
+    function ensureAudioContext() {
+      if (!soundEnabled) return null;
+      try {
+        if (!audioCtx) {
+          const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+          audioCtx = new AudioContextClass();
+        }
+        if (audioCtx.state === "suspended") {
+          audioCtx.resume();
+        }
+        return audioCtx;
+      } catch (e) {
+        return null;
+      }
+    }
+
+    // 指定した周波数と長さの矩形波ノートを予約再生する
+    function playSquareTone(freq, startOffset, duration, volume = 0.08) {
+      const ac = ensureAudioContext();
+      if (!ac) return;
+
+      const now = ac.currentTime + startOffset;
+      const osc = ac.createOscillator();
+      const gain = ac.createGain();
+
+      osc.type = "square";
+      osc.frequency.setValueAtTime(freq, now);
+
+      gain.gain.setValueAtTime(volume, now);
+      gain.gain.setValueAtTime(volume, now + Math.max(0.01, duration - 0.012));
+      gain.gain.linearRampToValueAtTime(0.0001, now + duration);
+
+      osc.connect(gain);
+      gain.connect(ac.destination);
+      osc.start(now);
+      osc.stop(now + duration + 0.01);
+    }
+
+    // 開始音（出発ベル風の明るい上昇アルペジオ）
+    function playStartSound() {
+      playSquareTone(523.25, 0.00, 0.07, 0.08);
+      playSquareTone(659.25, 0.07, 0.07, 0.08);
+      playSquareTone(783.99, 0.14, 0.07, 0.08);
+      playSquareTone(1046.5, 0.21, 0.15, 0.09);
+    }
+
+    // 移動音（レールの継ぎ目を走るガタンという2連矩形波。遠回り時は低音警告）
+    function playMoveSound(isDetour = false) {
+      if (isDetour) {
+        playSquareTone(196.0, 0.00, 0.05, 0.08);
+        playSquareTone(155.56, 0.05, 0.07, 0.08);
+      } else {
+        playSquareTone(330.0, 0.00, 0.028, 0.06);
+        playSquareTone(261.63, 0.032, 0.032, 0.055);
+      }
+    }
+
+    // 到着音（駅の発車・到着メロディ風のチャイム）
+    function playArrivalSound(isShortest) {
+      playSquareTone(659.25, 0.00, 0.055, 0.08);  // E5
+      playSquareTone(830.61, 0.055, 0.055, 0.08); // G#5
+      playSquareTone(987.77, 0.11, 0.06, 0.08);   // B5
+      if (isShortest) {
+        playSquareTone(1318.5, 0.17, 0.13, 0.09); // E6（最短ボーナス音）
+      }
+    }
+
+    // 終了音（タイムアップの下降フレーズ）
+    function playEndSound() {
+      playSquareTone(783.99, 0.00, 0.10, 0.09);
+      playSquareTone(659.25, 0.11, 0.10, 0.09);
+      playSquareTone(523.25, 0.22, 0.10, 0.09);
+      playSquareTone(392.00, 0.33, 0.28, 0.09);
+    }
+
+    // ==============================
+    // ドット文字・図形描画ユーティリティ
+    // ==============================
+    function measurePixelText(text, scale = 1) {
+      const len = String(text).length;
+      return len > 0 ? len * 4 * scale - scale : 0;
+    }
+
+    function drawPixelText(text, x, y, color, scale = 1, align = "left") {
+      const upper = String(text).toUpperCase();
+      const charStep = 4 * scale;
+      const totalWidth = measurePixelText(upper, scale);
+
+      let startX = Math.round(x);
+      if (align === "center") {
+        startX = Math.round(x - totalWidth / 2);
+      } else if (align === "right") {
+        startX = Math.round(x - totalWidth);
+      }
+      const startY = Math.round(y);
+
+      ctx.fillStyle = color;
+      for (let i = 0; i < upper.length; i += 1) {
+        const glyph = FONT_EN[upper[i]] || FONT_EN[" "];
+        const gx = startX + i * charStep;
+        for (let row = 0; row < 5; row += 1) {
+          for (let col = 0; col < 3; col += 1) {
+            if (glyph[row][col] === "1") {
+              ctx.fillRect(gx + col * scale, startY + row * scale, scale, scale);
+            }
+          }
+        }
+      }
+    }
+
+    // 小さなドット電車アイコン（9x7ピクセル）を描く
+    function drawTrainIcon(cx, cy) {
+      const x = Math.round(cx - 4);
+      const y = Math.round(cy - 3);
+      ctx.fillStyle = GB.DARKEST;
+      ctx.fillRect(x, y, 9, 6);
+      ctx.fillStyle = GB.LIGHTEST;
+      ctx.fillRect(x + 1, y + 1, 7, 4);
+      // 窓2つとヘッドライト
+      ctx.fillStyle = GB.DARKEST;
+      ctx.fillRect(x + 2, y + 2, 2, 2);
+      ctx.fillRect(x + 5, y + 2, 2, 2);
+      ctx.fillRect(x + 1, y + 6, 2, 1);
+      ctx.fillRect(x + 6, y + 6, 2, 1);
+    }
+
+    // ==============================
+    // 画面描画（すべてGB4色・160x144）
+    // ==============================
+    // 画面上部のスコア・到達駅数・残り時間HUD（Y: 0..12）
+    function drawHud() {
+      ctx.fillStyle = GB.DARKEST;
+      ctx.fillRect(0, 0, SCREEN_W, 13);
+
+      drawPixelText(`SC:${String(score).padStart(4, "0")}`, 4, 4, GB.LIGHTEST, 1, "left");
+      drawPixelText(`ST:${String(reachedCount).padStart(2, "0")}`, 80, 4, GB.LIGHT, 1, "center");
+
+      const remainSec = Math.ceil(Math.max(0, timeLeft));
+      const timeText = `TM:${String(remainSec).padStart(2, "0")}`;
+      const isUrgent = gameState === "playing" && remainSec <= 5 && Math.floor(blinkTimer * 6) % 2 === 0;
+      if (isUrgent) {
+        const badgeW = measurePixelText(timeText, 1) + 4;
+        ctx.fillStyle = GB.LIGHTEST;
+        ctx.fillRect(SCREEN_W - badgeW - 2, 2, badgeW, 9);
+        drawPixelText(timeText, SCREEN_W - 4, 4, GB.DARKEST, 1, "right");
+      } else {
+        drawPixelText(timeText, SCREEN_W - 4, 4, GB.LIGHTEST, 1, "right");
+      }
+    }
+
+    // 目的地と最短手数・現在手数の案内バー（Y: 13..25）
+    function drawDestinationBar() {
+      const targetSt = getStation(targetStationId);
+      const isFlash = arrivalFlashTimer > 0 && Math.floor(arrivalFlashTimer * 18) % 2 === 0;
+
+      ctx.fillStyle = isFlash ? GB.DARKEST : GB.LIGHT;
+      ctx.fillRect(0, 13, SCREEN_W, 13);
+      ctx.fillStyle = GB.DARKEST;
+      ctx.fillRect(0, 25, SCREEN_W, 1);
+
+      const textColor = isFlash ? GB.LIGHTEST : GB.DARKEST;
+      drawPixelText(`DEST: ${targetSt.name}`, 5, 17, textColor, 1, "left");
+      drawPixelText(`STEP:${takenSteps}/${optimalSteps}`, SCREEN_W - 5, 17, textColor, 1, "right");
+    }
+
+    // 路線（線路）をドット絵風スタイルで描画する
+    function drawTrackSegment(st1, st2, type, isTraveled) {
+      const isHorizontal = st1.y === st2.y;
+      const xMin = Math.min(st1.x, st2.x);
+      const yMin = Math.min(st1.y, st2.y);
+      const len = isHorizontal ? Math.abs(st2.x - st1.x) : Math.abs(st2.y - st1.y);
+
+      if (isTraveled) {
+        // 通過済みの線路は最も濃い緑の太線で強調
+        ctx.fillStyle = GB.DARKEST;
+        if (isHorizontal) {
+          ctx.fillRect(xMin, st1.y - 1, len, 3);
+        } else {
+          ctx.fillRect(st1.x - 1, yMin, 3, len);
+        }
+        return;
+      }
+
+      if (type === "main") {
+        // 本線：濃い緑の太線
+        ctx.fillStyle = GB.DARK;
+        if (isHorizontal) {
+          ctx.fillRect(xMin, st1.y - 1, len, 3);
+        } else {
+          ctx.fillRect(st1.x - 1, yMin, 3, len);
+        }
+      } else if (type === "loop") {
+        // 環状線：2本の平行レール
+        ctx.fillStyle = GB.DARK;
+        if (isHorizontal) {
+          ctx.fillRect(xMin, st1.y - 1, len, 1);
+          ctx.fillRect(xMin, st1.y + 1, len, 1);
+        } else {
+          ctx.fillRect(st1.x - 1, yMin, 1, len);
+          ctx.fillRect(st1.x + 1, yMin, 1, len);
+        }
+      } else {
+        // 支線：破線レール
+        ctx.fillStyle = GB.DARK;
+        for (let offset = 0; offset < len; offset += 4) {
+          const seg = Math.min(2, len - offset);
+          if (isHorizontal) {
+            ctx.fillRect(xMin + offset, st1.y, seg, 2);
+          } else {
+            ctx.fillRect(st1.x, yMin + offset, 2, seg);
+          }
+        }
+      }
+    }
+
+    // 路線図全体（線路・駅ノード・駅名・目的地マーカー・現在電車）を描画
+    function drawRouteMap() {
+      ctx.fillStyle = GB.LIGHTEST;
+      ctx.fillRect(0, 26, SCREEN_W, SCREEN_H - 26);
+
+      // 1. 全線路を描画
+      TRACKS.forEach((tr) => {
+        const st1 = getStation(tr.from);
+        const st2 = getStation(tr.to);
+        const edgeKey = makeEdgeKey(tr.from, tr.to);
+        const isTraveled = traveledEdges.includes(edgeKey);
+        drawTrackSegment(st1, st2, tr.type, isTraveled);
+      });
+
+      const currentSt = getStation(currentStationId);
+      const adjacentIds = Object.values(currentSt.neighbors);
+
+      // 2. 各駅ノード（点）と駅名を描画
+      STATIONS.forEach((st) => {
+        const isTarget = st.id === targetStationId;
+        const isAdjacent = adjacentIds.includes(st.id);
+
+        // 目的地駅には点滅するターゲットリングを表示
+        if (isTarget) {
+          const pulse = Math.floor(blinkTimer * 6) % 2 === 0;
+          ctx.fillStyle = GB.DARKEST;
+          if (pulse) {
+            ctx.fillRect(st.x - 6, st.y - 6, 13, 13);
+            ctx.fillStyle = GB.LIGHTEST;
+            ctx.fillRect(st.x - 5, st.y - 5, 11, 11);
+          } else {
+            ctx.fillRect(st.x - 5, st.y - 5, 11, 11);
+            ctx.fillStyle = GB.LIGHTEST;
+            ctx.fillRect(st.x - 4, st.y - 4, 9, 9);
+          }
+        }
+
+        // 駅ノード本体（8x8のドット円風ノード）
+        ctx.fillStyle = GB.DARKEST;
+        ctx.fillRect(st.x - 3, st.y - 4, 7, 9);
+        ctx.fillRect(st.x - 4, st.y - 3, 9, 7);
+
+        if (isTarget) {
+          ctx.fillStyle = GB.DARKEST;
+          ctx.fillRect(st.x - 2, st.y - 2, 5, 5);
+          ctx.fillStyle = GB.LIGHTEST;
+          ctx.fillRect(st.x - 1, st.y - 1, 3, 3);
+        } else if (isAdjacent) {
+          // 次に進める隣駅は明るい緑の広め中心で分かりやすく表示
+          ctx.fillStyle = GB.LIGHTEST;
+          ctx.fillRect(st.x - 2, st.y - 2, 5, 5);
+        } else {
+          ctx.fillStyle = GB.LIGHT;
+          ctx.fillRect(st.x - 2, st.y - 2, 5, 5);
+        }
+
+        // 駅名ラベル（目的地駅は反転バッジで強調）
+        if (isTarget) {
+          const labelW = measurePixelText(st.name, 1) + 2;
+          let badgeX = st.labelX;
+          if (st.align === "center") badgeX = Math.round(st.labelX - labelW / 2);
+          else if (st.align === "right") badgeX = st.labelX - labelW + 1;
+          else badgeX = st.labelX - 1;
+
+          ctx.fillStyle = GB.DARKEST;
+          ctx.fillRect(badgeX, st.labelY - 1, labelW, 7);
+          drawPixelText(st.name, st.labelX, st.labelY, GB.LIGHTEST, 1, st.align);
+        } else {
+          drawPixelText(st.name, st.labelX, st.labelY, GB.DARKEST, 1, st.align);
+        }
+      });
+
+      // 3. 現在位置の電車アイコンを描画（移動アニメーション中は補間座標）
+      let trainX = currentSt.x;
+      let trainY = currentSt.y;
+      if (trainAnim) {
+        const t = trainAnim.progress;
+        trainX = trainAnim.fromX + (trainAnim.toX - trainAnim.fromX) * t;
+        trainY = trainAnim.fromY + (trainAnim.toY - trainAnim.fromY) * t;
+      }
+      drawTrainIcon(trainX, trainY);
+
+      // 4. 得点・減点ポップアップ
+      popups.forEach((p) => {
+        const py = Math.round(p.y);
+        const pw = measurePixelText(p.text, 1) + 4;
+        ctx.fillStyle = GB.LIGHTEST;
+        ctx.fillRect(Math.round(p.x - pw / 2), py - 1, pw, 7);
+        drawPixelText(p.text, p.x, py, GB.DARKEST, 1, "center");
+      });
+    }
+
+    // タイトル画面を描画（装飾だけの文字や囲み枠は入れない）
+    function drawTitleScreen() {
+      ctx.fillStyle = GB.LIGHTEST;
+      ctx.fillRect(0, 0, SCREEN_W, SCREEN_H);
+
+      // 上部タイトル帯
+      ctx.fillStyle = GB.DARKEST;
+      ctx.fillRect(0, 0, SCREEN_W, 30);
+      drawPixelText("TRAIN TRANSFER", SCREEN_W / 2, 7, GB.LIGHTEST, 2, "center");
+      drawPixelText("POCKET JAPAN 05", SCREEN_W / 2, 21, GB.LIGHT, 1, "center");
+
+      // 中央にミニ路線イメージ（駅点と線路と電車）を配置
+      const lineY = 62;
+      ctx.fillStyle = GB.DARK;
+      ctx.fillRect(36, lineY - 1, 88, 3);
+
+      [36, 80, 124].forEach((sx, idx) => {
+        ctx.fillStyle = GB.DARKEST;
+        ctx.fillRect(sx - 3, lineY - 4, 7, 9);
+        ctx.fillRect(sx - 4, lineY - 3, 9, 7);
+        ctx.fillStyle = idx === 2 ? GB.DARK : GB.LIGHTEST;
+        ctx.fillRect(sx - 2, lineY - 2, 5, 5);
+      });
+
+      // 線路上を往復するデモ電車
+      const demoT = (Math.sin(blinkTimer * 2.4) + 1) / 2;
+      drawTrainIcon(36 + demoT * 88, lineY);
+
+      drawPixelText("STA.A", 36, 72, GB.DARK, 1, "center");
+      drawPixelText("DEST", 124, 72, GB.DARKEST, 1, "center");
+
+      // ハイスコアとルール案内
+      drawPixelText(
+        `BEST: ${String(highScore).padStart(4, "0")}`,
+        SCREEN_W / 2,
+        88,
+        GB.DARKEST,
+        1,
+        "center"
+      );
+      drawPixelText("45 SEC / SHORTEST PATH!", SCREEN_W / 2, 100, GB.DARK, 1, "center");
+
+      // 点滅する開始ボタン案内
+      if (Math.floor(blinkTimer * 2.5) % 2 === 0) {
+        ctx.fillStyle = GB.DARKEST;
+        ctx.fillRect(20, 116, 120, 16);
+        drawPixelText("TAP OR PRESS A!", SCREEN_W / 2, 122, GB.LIGHTEST, 1, "center");
+      }
+    }
+
+    // ランク判定（スコアに応じてS〜C）
+    function getRank(finalScore) {
+      if (finalScore >= 2400) return "S";
+      if (finalScore >= 1600) return "A";
+      if (finalScore >= 900) return "B";
+      return "C";
+    }
+
+    // 時間切れ時の結果画面を描画
+    function drawResultOverlay() {
+      ctx.fillStyle = GB.LIGHTEST;
+      ctx.fillRect(0, 0, SCREEN_W, SCREEN_H);
+
+      // 上部見出し帯
+      ctx.fillStyle = GB.DARKEST;
+      ctx.fillRect(0, 0, SCREEN_W, 24);
+      drawPixelText("TIME UP!", SCREEN_W / 2, 7, GB.LIGHTEST, 2, "center");
+
+      // 結果項目一覧
+      drawPixelText(`SCORE   : ${String(score).padStart(4, "0")}`, 18, 34, GB.DARKEST, 1, "left");
+      drawPixelText(`STATIONS: ${String(reachedCount).padStart(2, "0")}`, 18, 46, GB.DARK, 1, "left");
+      drawPixelText(`SHORTEST: ${String(shortestCount).padStart(2, "0")}`, 18, 58, GB.DARK, 1, "left");
+      drawPixelText(`BEST    : ${String(highScore).padStart(4, "0")}`, 18, 70, GB.DARKEST, 1, "left");
+
+      if (isNewBest) {
+        drawPixelText("NEW!", 142, 70, GB.DARKEST, 1, "right");
+      }
+
+      // ランク表示（S〜C）
+      drawPixelText("RANK", 18, 92, GB.DARKEST, 1, "left");
+      ctx.fillStyle = GB.DARKEST;
+      ctx.fillRect(62, 86, 22, 17);
+      drawPixelText(getRank(score), 73, 90, GB.LIGHTEST, 2, "center");
+
+      // リトライボタン
+      ctx.fillStyle = GB.DARKEST;
+      ctx.fillRect(RETRY_RECT.x, RETRY_RECT.y, RETRY_RECT.w, RETRY_RECT.h);
+      drawPixelText("RETRY", SCREEN_W / 2, RETRY_RECT.y + 7, GB.LIGHTEST, 1, "center");
+    }
+
+    // ==============================
+    // ゲーム進行ロジック
+    // ==============================
+    // 次の目的地駅を選ぶ（現在駅以外で、2駅以上離れた駅を優先）
+    function pickNextDestination() {
+      const others = STATIONS.filter((st) => st.id !== currentStationId);
+      const multiHop = others.filter((st) => getShortestDistance(currentStationId, st.id) >= 2);
+      const candidates = multiHop.length > 0 ? multiHop : others;
+      const chosen = candidates[Math.floor(Math.random() * candidates.length)];
+
+      targetStationId = chosen.id;
+      optimalSteps = getShortestDistance(currentStationId, targetStationId);
+      takenSteps = 0;
+      traveledEdges = [];
+    }
+
+    function startGame() {
+      ensureAudioContext();
+      gameState = "playing";
+      score = 0;
+      reachedCount = 0;
+      shortestCount = 0;
+      isNewBest = false;
+      timeLeft = GAME_DURATION;
+      currentStationId = "E"; // 中央のハブ駅から出発
+      trainAnim = null;
+      arrivalFlashTimer = 0;
+      resultGuardTimer = 0;
+      popups = [];
+
+      pickNextDestination();
+      startBtn.textContent = "RETRY";
+      playStartSound();
+    }
+
+    function finishGame() {
+      timeLeft = 0;
+      gameState = "result";
+      resultGuardTimer = 0.45; // 終了直後の誤リトライ防止
+      isNewBest = false;
+      if (score > highScore) {
+        highScore = score;
+        isNewBest = true;
+        saveHighScore(highScore);
+      }
+      playEndSound();
+    }
+
+    // 隣の駅へ1区間移動する処理
+    function moveToStation(nextStationId) {
+      if (gameState !== "playing") return;
+
+      const fromSt = getStation(currentStationId);
+      const toSt = getStation(nextStationId);
+      if (!fromSt || !toSt) return;
+
+      // 移動アニメーション開始
+      trainAnim = {
+        fromX: fromSt.x,
+        fromY: fromSt.y,
+        toX: toSt.x,
+        toY: toSt.y,
+        progress: 0
+      };
+
+      traveledEdges.push(makeEdgeKey(currentStationId, nextStationId));
+      currentStationId = nextStationId;
+      takenSteps += 1;
+
+      // 目的地に到着した場合
+      if (currentStationId === targetStationId) {
+        const isShortest = takenSteps === optimalSteps;
+        const gained = isShortest ? ARRIVAL_BASE_POINTS : Math.max(50, ARRIVAL_BASE_POINTS - 50);
+
+        score += gained;
+        reachedCount += 1;
+        if (isShortest) {
+          shortestCount += 1;
+        }
+
+        arrivalFlashTimer = 0.35;
+        popups.push({
+          text: isShortest ? `+${gained}!` : `+${gained}`,
+          x: toSt.x,
+          y: toSt.y - 10,
+          timer: 0.55
+        });
+
+        playArrivalSound(isShortest);
+        pickNextDestination();
+        return;
+      }
+
+      // 最短手数を超えた遠回りステップは減点
+      const isDetour = takenSteps > optimalSteps;
+      if (isDetour) {
+        score = Math.max(0, score - DETOUR_PENALTY);
+        popups.push({
+          text: `-${DETOUR_PENALTY}`,
+          x: toSt.x,
+          y: toSt.y - 10,
+          timer: 0.45
+        });
+      }
+
+      playMoveSound(isDetour);
+    }
+
+    // 十字キー方向（"up" | "down" | "left" | "right"）で隣駅へ移動
+    function moveByDirection(dir) {
+      if (gameState !== "playing") return;
+      const currentSt = getStation(currentStationId);
+      const nextId = currentSt.neighbors[dir];
+      if (!nextId) return;
+      moveToStation(nextId);
+    }
+
+    // 毎フレームの状態更新
+    function update(dt) {
+      blinkTimer += dt;
+
+      if (gameState === "result") {
+        if (resultGuardTimer > 0) {
+          resultGuardTimer = Math.max(0, resultGuardTimer - dt);
+        }
+        return;
+      }
+
+      if (gameState !== "playing") return;
+
+      // 残り時間のカウントダウン
+      timeLeft -= dt;
+      if (timeLeft <= 0) {
+        finishGame();
+        return;
+      }
+
+      // 電車スライドアニメーションの更新
+      if (trainAnim) {
+        trainAnim.progress += dt * 9;
+        if (trainAnim.progress >= 1) {
+          trainAnim = null;
+        }
+      }
+
+      if (arrivalFlashTimer > 0) {
+        arrivalFlashTimer = Math.max(0, arrivalFlashTimer - dt);
+      }
+
+      // 得点・減点ポップアップ更新
+      popups.forEach((p) => {
+        p.y -= 16 * dt;
+        p.timer -= dt;
+      });
+      popups = popups.filter((p) => p.timer > 0);
+    }
+
+    // 1フレーム分の描画処理
+    function render() {
+      if (gameState === "title") {
+        drawTitleScreen();
+        return;
+      }
+
+      if (gameState === "result") {
+        drawResultOverlay();
+        return;
+      }
+
+      drawRouteMap();
+      drawDestinationBar();
+      drawHud();
+    }
+
+    // メインループ
+    function gameLoop(timestamp) {
+      if (!lastTimestamp) lastTimestamp = timestamp;
+      const dt = Math.min(0.05, (timestamp - lastTimestamp) / 1000);
+      lastTimestamp = timestamp;
+
+      update(dt);
+      render();
+      requestAnimationFrame(gameLoop);
+    }
+
+    // ==============================
+    // 入力イベント（画面タップ・本体十字キー・A/Bボタン・キーボード）
+    // ==============================
+    canvas.addEventListener("pointerdown", (event) => {
+      if (event.pointerType === "mouse" && event.button !== 0) return;
+
+      const rect = canvas.getBoundingClientRect();
+      const x = ((event.clientX - rect.left) / rect.width) * SCREEN_W;
+      const y = ((event.clientY - rect.top) / rect.height) * SCREEN_H;
+
+      if (gameState === "title") {
+        startGame();
+        return;
+      }
+
+      if (gameState === "result") {
+        if (resultGuardTimer > 0) return;
+        const inRetry =
+          x >= RETRY_RECT.x &&
+          x <= RETRY_RECT.x + RETRY_RECT.w &&
+          y >= RETRY_RECT.y &&
+          y <= RETRY_RECT.y + RETRY_RECT.h;
+        if (inRetry) {
+          startGame();
+        }
+        return;
+      }
+
+      // プレイ中：タップ位置から一番近い駅を探し、隣接駅なら移動する
+      const currentSt = getStation(currentStationId);
+      const adjacentIds = Object.values(currentSt.neighbors);
+      let nearestAdj = null;
+      let minDist = Infinity;
+
+      adjacentIds.forEach((adjId) => {
+        const st = getStation(adjId);
+        const dist = Math.hypot(x - st.x, y - st.y);
+        if (dist < minDist) {
+          minDist = dist;
+          nearestAdj = adjId;
+        }
+      });
+
+      // 隣接駅の周辺（24px以内）をタップした場合はその駅へ移動
+      if (nearestAdj && minDist <= 24) {
+        moveToStation(nearestAdj);
+        return;
+      }
+
+      // それ以外の場所をタップした場合は現在駅からの方向で移動
+      const dx = x - currentSt.x;
+      const dy = y - currentSt.y;
+      if (Math.abs(dx) < 6 && Math.abs(dy) < 6) return;
+
+      if (Math.abs(dx) >= Math.abs(dy)) {
+        moveByDirection(dx > 0 ? "right" : "left");
+      } else {
+        moveByDirection(dy > 0 ? "down" : "up");
+      }
+    });
+
+    // 本体の十字キー（上下左右ボタン）
+    dpadButtons.forEach((btn) => {
+      const dir = btn.dataset.dir;
+      btn.addEventListener("pointerdown", (event) => {
+        if (event.pointerType === "mouse" && event.button !== 0) return;
+        event.preventDefault();
+        btn.classList.add("is-pressed");
+        moveByDirection(dir);
+      });
+
+      const releaseDpad = () => btn.classList.remove("is-pressed");
+      btn.addEventListener("pointerup", releaseDpad);
+      btn.addEventListener("pointerleave", releaseDpad);
+      btn.addEventListener("pointercancel", releaseDpad);
+    });
+
+    // 本体のAボタン（タイトル開始・結果リトライ）
+    btnA.addEventListener("pointerdown", (event) => {
+      if (event.pointerType === "mouse" && event.button !== 0) return;
+      event.preventDefault();
+      btnA.classList.add("is-pressed");
+      if (gameState === "title") {
+        startGame();
+      } else if (gameState === "result" && resultGuardTimer <= 0) {
+        startGame();
+      }
+    });
+
+    const releaseBtnA = () => btnA.classList.remove("is-pressed");
+    btnA.addEventListener("pointerup", releaseBtnA);
+    btnA.addEventListener("pointerleave", releaseBtnA);
+    btnA.addEventListener("pointercancel", releaseBtnA);
+
+    // 本体のBボタン（結果画面ではリトライ）
+    btnB.addEventListener("pointerdown", (event) => {
+      if (event.pointerType === "mouse" && event.button !== 0) return;
+      event.preventDefault();
+      btnB.classList.add("is-pressed");
+      if (gameState === "result" && resultGuardTimer <= 0) {
+        startGame();
+      }
+    });
+
+    const releaseBtnB = () => btnB.classList.remove("is-pressed");
+    btnB.addEventListener("pointerup", releaseBtnB);
+    btnB.addEventListener("pointerleave", releaseBtnB);
+    btnB.addEventListener("pointercancel", releaseBtnB);
+
+    // キーボード操作（矢印/WASDで移動、Space/Z/Enterで開始・リトライ）
+    window.addEventListener("keydown", (event) => {
+      if (event.repeat) return;
+      const key = event.key.toLowerCase();
+      if (key === "arrowup" || key === "w") {
+        event.preventDefault();
+        moveByDirection("up");
+      } else if (key === "arrowdown" || key === "s") {
+        event.preventDefault();
+        moveByDirection("down");
+      } else if (key === "arrowleft" || key === "a") {
+        event.preventDefault();
+        moveByDirection("left");
+      } else if (key === "arrowright" || key === "d") {
+        event.preventDefault();
+        moveByDirection("right");
+      } else if (key === " " || key === "z" || key === "enter") {
+        event.preventDefault();
+        if (gameState === "title" || (gameState === "result" && resultGuardTimer <= 0)) {
+          startGame();
+        }
+      }
+    });
+
+    // 音のオン/オフ切替
+    soundBtn.addEventListener("click", () => {
+      soundEnabled = !soundEnabled;
+      soundBtn.textContent = soundEnabled ? "SOUND: ON" : "SOUND: OFF";
+      soundBtn.classList.toggle("is-off", !soundEnabled);
+      soundBtn.setAttribute("aria-pressed", String(soundEnabled));
+      if (soundEnabled) {
+        playSquareTone(880, 0, 0.06, 0.07);
+      }
+    });
+
+    // 本体のSTART / RETRYボタン
+    startBtn.addEventListener("click", startGame);
+
+    window.addEventListener("resize", updateCanvasScale);
+
+    // 初期化とループ開始
+    updateCanvasScale();
+    requestAnimationFrame(gameLoop);
+  </script>
+</body>
+</html>
