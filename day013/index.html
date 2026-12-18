@@ -1,0 +1,1582 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Pocket Japan 06: Goldfish Scoop</title>
+  <style>
+    /* ゲームボーイ本体（外装）用のグレー系・ボタン用カラー */
+    :root {
+      --gb-body: #d6d6ce;
+      --gb-body-shade: #b7b7ae;
+      --gb-bezel: #595d64;
+      --gb-bezel-dark: #41444a;
+      --gb-text: #444750;
+      --gb-ab-btn: #9f1d54;
+      --gb-ab-dark: #6c1138;
+      --gb-pill-btn: #6c7078;
+      --gb-pill-dark: #474a50;
+      --gb-led-on: #e53935;
+      --page-bg: #23262b;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: "Courier New", Consolas, "MS Gothic", monospace;
+      background-color: var(--page-bg);
+      color: var(--gb-text);
+      min-height: 100vh;
+      min-height: 100dvh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 12px 6px;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    /* ゲームボーイ本体フレーム */
+    .gb-shell {
+      background-color: var(--gb-body);
+      border: 3px solid var(--gb-body-shade);
+      border-radius: 16px 16px 48px 16px;
+      padding: 12px 14px 18px;
+      box-shadow: 0 14px 32px rgba(0, 0, 0, 0.45), inset 0 2px 0 rgba(255, 255, 255, 0.5);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      max-width: 100%;
+    }
+
+    /* 本体上部の溝デザイン */
+    .gb-top-bar {
+      width: 100%;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.64rem;
+      letter-spacing: 0.1em;
+      color: #696c72;
+      padding-bottom: 6px;
+      margin-bottom: 8px;
+      border-bottom: 2px solid var(--gb-body-shade);
+    }
+
+    /* 濃いグレーの液晶ベゼル */
+    .gb-bezel {
+      background-color: var(--gb-bezel);
+      border: 2px solid var(--gb-bezel-dark);
+      border-radius: 10px 10px 28px 10px;
+      padding: 10px 14px 12px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.35);
+    }
+
+    /* ベゼル上部の装飾ライン */
+    .bezel-header {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      margin-bottom: 8px;
+      font-size: 0.56rem;
+      letter-spacing: 0.08em;
+      color: #cfd3da;
+      white-space: nowrap;
+    }
+
+    .bezel-line {
+      flex: 1;
+      height: 4px;
+      border-top: 1px solid #9da3ad;
+      border-bottom: 1px solid #7f858f;
+    }
+
+    /* 電源ランプとCanvasを並べる領域 */
+    .screen-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    /* 赤い電源ランプ（BATTERY） */
+    .power-unit {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+      width: 24px;
+      flex-shrink: 0;
+    }
+
+    .power-led {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background-color: var(--gb-led-on);
+      border: 1px solid #351616;
+      box-shadow: 0 0 6px var(--gb-led-on);
+    }
+
+    .power-label {
+      font-size: 0.45rem;
+      letter-spacing: 0.04em;
+      color: #cfd3da;
+    }
+
+    /* 160x144 Canvasを収める液晶枠 */
+    .screen-frame {
+      border: 3px solid #2b2e33;
+      background-color: #9bbc0f;
+      line-height: 0;
+      box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.4);
+    }
+
+    /* 整数倍に拡大してもドットをくっきり保つ */
+    #game-canvas {
+      display: block;
+      image-rendering: pixelated;
+      image-rendering: crisp-edges;
+      cursor: pointer;
+      touch-action: none;
+    }
+
+    /* 液晶下のシリーズ・タイトルロゴ表示 */
+    .gb-brand {
+      width: 100%;
+      margin-top: 8px;
+      padding: 0 4px;
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      font-size: 0.78rem;
+      font-weight: bold;
+      letter-spacing: 0.12em;
+      color: var(--gb-text);
+    }
+
+    .gb-brand-sub {
+      font-size: 0.6rem;
+      letter-spacing: 0.08em;
+      opacity: 0.85;
+    }
+
+    /* 本体中段：操作可能な十字キーとA・Bボタン */
+    .gb-pad-area {
+      width: 100%;
+      margin-top: 12px;
+      padding: 0 8px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    /* 4方向タップ可能な十字キー */
+    .dpad {
+      position: relative;
+      width: 72px;
+      height: 72px;
+      flex-shrink: 0;
+    }
+
+    .dpad-btn {
+      position: absolute;
+      width: 24px;
+      height: 24px;
+      background-color: #3a3d42;
+      border: none;
+      color: #8b9098;
+      font-size: 0.55rem;
+      line-height: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      touch-action: manipulation;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18), 0 2px 0 rgba(0, 0, 0, 0.35);
+    }
+
+    .dpad-btn:active,
+    .dpad-btn.is-pressed {
+      background-color: #2b2e33;
+      transform: translateY(1px);
+    }
+
+    .dpad-up {
+      left: 24px;
+      top: 0;
+      border-radius: 4px 4px 0 0;
+    }
+
+    .dpad-down {
+      left: 24px;
+      top: 48px;
+      border-radius: 0 0 4px 4px;
+    }
+
+    .dpad-left {
+      left: 0;
+      top: 24px;
+      border-radius: 4px 0 0 4px;
+    }
+
+    .dpad-right {
+      left: 48px;
+      top: 24px;
+      border-radius: 0 4px 4px 0;
+    }
+
+    .dpad-center {
+      position: absolute;
+      width: 24px;
+      height: 24px;
+      left: 24px;
+      top: 24px;
+      background-color: #3a3d42;
+      pointer-events: none;
+    }
+
+    .dpad-center::after {
+      content: "";
+      position: absolute;
+      width: 12px;
+      height: 12px;
+      left: 6px;
+      top: 6px;
+      border-radius: 50%;
+      background-color: #2c2f34;
+    }
+
+    /* A・Bボタン（初代GB風の斜め配置。Aボタンですくう） */
+    .ab-cluster {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      background-color: rgba(0, 0, 0, 0.05);
+      padding: 6px 12px 8px;
+      border-radius: 999px;
+      transform: rotate(-18deg);
+      flex-shrink: 0;
+    }
+
+    .ab-unit {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 3px;
+    }
+
+    .ab-btn {
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
+      background-color: var(--gb-ab-btn);
+      border: 2px solid var(--gb-ab-dark);
+      box-shadow: inset 0 2px 2px rgba(255, 255, 255, 0.25), 0 3px 0 var(--gb-ab-dark);
+      cursor: pointer;
+      touch-action: manipulation;
+      transition: transform 0.05s, box-shadow 0.05s;
+    }
+
+    .ab-btn:active,
+    .ab-btn.is-pressed {
+      transform: translateY(2px);
+      box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.35), 0 1px 0 var(--gb-ab-dark);
+    }
+
+    .ab-label {
+      font-size: 0.64rem;
+      font-weight: bold;
+      letter-spacing: 0.08em;
+      color: var(--gb-text);
+    }
+
+    /* 本体下段：SELECT / START風システムボタン群（SOUND・START） */
+    .gb-system-buttons {
+      width: 100%;
+      margin-top: 14px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .gb-btn {
+      font-family: inherit;
+      font-size: 0.72rem;
+      font-weight: bold;
+      letter-spacing: 0.08em;
+      color: #f4f4ef;
+      background-color: var(--gb-pill-btn);
+      border: 2px solid var(--gb-pill-dark);
+      border-radius: 999px;
+      padding: 7px 14px;
+      cursor: pointer;
+      touch-action: manipulation;
+      box-shadow: 0 3px 0 var(--gb-pill-dark);
+      transition: transform 0.08s, box-shadow 0.08s;
+      white-space: nowrap;
+    }
+
+    .gb-btn:active {
+      transform: translateY(2px);
+      box-shadow: 0 1px 0 var(--gb-pill-dark);
+    }
+
+    .gb-btn.is-off {
+      background-color: #93979e;
+      color: #ecece6;
+    }
+
+    /* スピーカー穴のスリット装飾 */
+    .speaker-grill {
+      width: 100%;
+      margin-top: 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 0 6px;
+      gap: 8px;
+    }
+
+    .hint-text {
+      font-size: 0.64rem;
+      color: #5d6066;
+    }
+
+    .grill-slots {
+      display: flex;
+      gap: 5px;
+      transform: rotate(-24deg);
+      flex-shrink: 0;
+    }
+
+    .grill-slot {
+      width: 4px;
+      height: 16px;
+      border-radius: 999px;
+      background-color: #9d9e96;
+      box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.35);
+    }
+
+    /* スマホ幅でも整数倍Canvasとボタンが収まるよう調整 */
+    @media (max-width: 460px) {
+      body {
+        padding: 6px 4px;
+      }
+
+      .gb-shell {
+        padding: 10px 8px 14px;
+        border-radius: 14px 14px 36px 14px;
+      }
+
+      .gb-bezel {
+        padding: 8px 8px 10px;
+      }
+
+      .screen-row {
+        flex-direction: column;
+        gap: 6px;
+      }
+
+      .power-unit {
+        width: 100%;
+        flex-direction: row;
+        justify-content: flex-start;
+        gap: 5px;
+      }
+
+      .dpad {
+        width: 66px;
+        height: 66px;
+      }
+
+      .dpad-btn {
+        width: 22px;
+        height: 22px;
+      }
+
+      .dpad-up {
+        left: 22px;
+      }
+
+      .dpad-down {
+        left: 22px;
+        top: 44px;
+      }
+
+      .dpad-left {
+        top: 22px;
+      }
+
+      .dpad-right {
+        left: 44px;
+        top: 22px;
+      }
+
+      .dpad-center {
+        width: 22px;
+        height: 22px;
+        left: 22px;
+        top: 22px;
+      }
+
+      .dpad-center::after {
+        width: 10px;
+        height: 10px;
+        left: 6px;
+        top: 6px;
+      }
+
+      .ab-btn {
+        width: 32px;
+        height: 32px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="gb-shell" aria-label="Pocket Japan Goldfish Scoop">
+    <div class="gb-top-bar">
+      <span>◀ OFF・ON ▶</span>
+      <span>POCKET JAPAN #06</span>
+    </div>
+
+    <div class="gb-bezel">
+      <div class="bezel-header" aria-hidden="true">
+        <span class="bezel-line"></span>
+        <span>DOT MATRIX WITH STEREO SOUND</span>
+        <span class="bezel-line"></span>
+      </div>
+
+      <div class="screen-row">
+        <div class="power-unit" aria-hidden="true">
+          <span class="power-led"></span>
+          <span class="power-label">BATT</span>
+        </div>
+
+        <!-- 内部解像度はゲームボーイ実機と同じ160x144に固定 -->
+        <div class="screen-frame">
+          <canvas
+            id="game-canvas"
+            width="160"
+            height="144"
+            aria-label="Goldfish Scoop Game Screen"
+          ></canvas>
+        </div>
+      </div>
+    </div>
+
+    <div class="gb-brand">
+      <span>POCKET JAPAN</span>
+      <span class="gb-brand-sub">GOLDFISH SCOOP</span>
+    </div>
+
+    <!-- 十字キー（ポイ移動）とA・Bボタン（Aですくう） -->
+    <div class="gb-pad-area">
+      <div class="dpad" role="group" aria-label="Directional Pad">
+        <button id="dpad-up" class="dpad-btn dpad-up" type="button" data-dir="up" aria-label="Move Up">▲</button>
+        <button id="dpad-down" class="dpad-btn dpad-down" type="button" data-dir="down" aria-label="Move Down">▼</button>
+        <button id="dpad-left" class="dpad-btn dpad-left" type="button" data-dir="left" aria-label="Move Left">◀</button>
+        <button id="dpad-right" class="dpad-btn dpad-right" type="button" data-dir="right" aria-label="Move Right">▶</button>
+        <div class="dpad-center" aria-hidden="true"></div>
+      </div>
+
+      <div class="ab-cluster">
+        <div class="ab-unit">
+          <button id="btn-b" class="ab-btn" type="button" aria-label="B Button"></button>
+          <span class="ab-label">B</span>
+        </div>
+        <div class="ab-unit">
+          <button id="btn-a" class="ab-btn" type="button" aria-label="A Button Scoop"></button>
+          <span class="ab-label">A</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- 音ON/OFF・スタート/リトライボタン -->
+    <div class="gb-system-buttons">
+      <button id="sound-btn" class="gb-btn" type="button" aria-pressed="true">SOUND: ON</button>
+      <button id="start-btn" class="gb-btn" type="button">START</button>
+    </div>
+
+    <div class="speaker-grill">
+      <span class="hint-text">D-PAD OR TAP / [A] TO SCOOP!</span>
+      <div class="grill-slots" aria-hidden="true">
+        <span class="grill-slot"></span>
+        <span class="grill-slot"></span>
+        <span class="grill-slot"></span>
+        <span class="grill-slot"></span>
+        <span class="grill-slot"></span>
+      </div>
+    </div>
+  </main>
+
+  <script>
+    // ==============================
+    // 基本定数（解像度・GB4色・ゲームパラメータ）
+    // ==============================
+    const SCREEN_W = 160;
+    const SCREEN_H = 144;
+    const GAME_DURATION = 45;
+    const TANK = { left: 14, right: 146, top: 24, bottom: 132 };
+    const POI_RADIUS = 12;
+    const POI_SPEED = 66;
+    const CATCH_DURABILITY_LOSS = 7;  // すくえた時の耐久減少（少なめ）
+    const MISS_DURABILITY_LOSS = 25;  // 空振り時の耐久減少（大きめ）
+    const FISH_TARGET_COUNT = 7;      // 水槽内に泳ぐ金魚の数
+    const HIGH_SCORE_KEY = "day013_gb_goldfish_highscore";
+
+    // ゲーム画面内はこの4色のみを使用
+    const GB = {
+      LIGHTEST: "#9bbc0f", // 0: 一番明るい緑（ポイ和紙・水面ハイライト・鱗）
+      LIGHT:    "#8bac0f", // 1: やや明るい緑（水槽の水）
+      DARK:     "#306230", // 2: 暗い緑（金魚の体・水槽フチ）
+      DARKEST:  "#0f380f"  // 3: 最も暗い緑（文字・輪郭線・HUD）
+    };
+
+    const PALETTE_MAP = {
+      "0": GB.LIGHTEST,
+      "1": GB.LIGHT,
+      "2": GB.DARK,
+      "3": GB.DARKEST
+    };
+
+    // 結果画面内のリトライボタン領域
+    const RETRY_RECT = { x: 40, y: 116, w: 80, h: 18 };
+
+    // ==============================
+    // 3x5 ドットフォント定義（英語・記号）
+    // ==============================
+    const FONT_EN = {
+      "0": ["111", "101", "101", "101", "111"],
+      "1": ["010", "110", "010", "010", "111"],
+      "2": ["111", "001", "111", "100", "111"],
+      "3": ["111", "001", "111", "001", "111"],
+      "4": ["101", "101", "111", "001", "001"],
+      "5": ["111", "100", "111", "001", "111"],
+      "6": ["111", "100", "111", "101", "111"],
+      "7": ["111", "001", "001", "010", "010"],
+      "8": ["111", "101", "111", "101", "111"],
+      "9": ["111", "101", "111", "001", "111"],
+      "A": ["010", "101", "111", "101", "101"],
+      "B": ["110", "101", "110", "101", "110"],
+      "C": ["011", "100", "100", "100", "011"],
+      "D": ["110", "101", "101", "101", "110"],
+      "E": ["111", "100", "110", "100", "111"],
+      "F": ["111", "100", "110", "100", "100"],
+      "G": ["011", "100", "101", "101", "011"],
+      "H": ["101", "101", "111", "101", "101"],
+      "I": ["111", "010", "010", "010", "111"],
+      "J": ["001", "001", "001", "101", "010"],
+      "K": ["101", "101", "110", "101", "101"],
+      "L": ["100", "100", "100", "100", "111"],
+      "M": ["101", "111", "111", "101", "101"],
+      "N": ["110", "101", "101", "101", "101"],
+      "O": ["010", "101", "101", "101", "010"],
+      "P": ["110", "101", "110", "100", "100"],
+      "Q": ["010", "101", "101", "111", "011"],
+      "R": ["110", "101", "110", "101", "101"],
+      "S": ["011", "100", "010", "001", "110"],
+      "T": ["111", "010", "010", "010", "010"],
+      "U": ["101", "101", "101", "101", "111"],
+      "V": ["101", "101", "101", "101", "010"],
+      "W": ["101", "101", "111", "111", "101"],
+      "X": ["101", "101", "010", "101", "101"],
+      "Y": ["101", "101", "010", "010", "010"],
+      "Z": ["111", "001", "010", "100", "111"],
+      "!": ["010", "010", "010", "000", "010"],
+      ":": ["000", "010", "000", "010", "000"],
+      "+": ["000", "010", "111", "010", "000"],
+      "-": ["000", "000", "111", "000", "000"],
+      "/": ["001", "001", "010", "100", "100"], // タイトルの区切り用に追加
+      ".": ["000", "000", "000", "000", "010"],
+      "%": ["101", "001", "010", "100", "101"],
+      " ": ["000", "000", "000", "000", "000"]
+    };
+
+    // ==============================
+    // 金魚のドット絵スプライト（右向き基準・尾びれ2パターンアニメ）
+    // ==============================
+    // 和金タイプ（15x8ピクセル）
+    const WAKIN_FRAMES = [
+      [
+        "33.......3333..",
+        "323.....322223.",
+        "32233..32000223",
+        "322223320000023",
+        "322222220000323",
+        "322223322222223",
+        "32233..3222223.",
+        "33......33333.."
+      ],
+      [
+        ".........3333..",
+        "333.....322223.",
+        "32233..32000223",
+        "322223320000023",
+        "322222220000323",
+        "322223322222223",
+        "32233..3222223.",
+        "333.....33333.."
+      ]
+    ];
+
+    // 琉金タイプ（丸みのある金魚・14x8ピクセル）
+    const RYUKIN_FRAMES = [
+      [
+        "......33333...",
+        "33...3222223..",
+        "323.320000223.",
+        "32232000000223",
+        "32222000003223",
+        "32232222222223",
+        "323.322222223.",
+        "33...3333333.."
+      ],
+      [
+        "......33333...",
+        ".....3222223..",
+        "333.320000223.",
+        "32232000000223",
+        "32222000003223",
+        "32232222222223",
+        "333.322222223.",
+        ".....3333333.."
+      ]
+    ];
+
+    // DOM要素の取得
+    const canvas = document.getElementById("game-canvas");
+    const ctx = canvas.getContext("2d");
+    const soundBtn = document.getElementById("sound-btn");
+    const startBtn = document.getElementById("start-btn");
+    const btnA = document.getElementById("btn-a");
+    const btnB = document.getElementById("btn-b");
+    const dpadButtons = document.querySelectorAll(".dpad-btn");
+
+    // ゲーム状態管理
+    let gameState = "title"; // "title" | "playing" | "result"
+    let endReason = "time";  // "time" | "broke"
+    let caughtCount = 0;
+    let missCount = 0;
+    let highScore = loadHighScore();
+    let isNewBest = false;
+    let timeLeft = GAME_DURATION;
+
+    // ポイ（すくい網）の状態
+    let poiX = 80;
+    let poiY = 82;
+    let poiTarget = null; // 画面タップ時の目標座標 { x, y }
+    let durability = 100;
+    let scoopAnimTimer = 0;
+    let breakTimer = 0;
+    let shakeTimer = 0;
+
+    // 入力状態（十字キー・キーボード）
+    const activeDirs = new Set();
+
+    // 金魚・波紋・すくい上げ演出・ポップアップ
+    let fishes = [];
+    let ripples = [];
+    let liftedFishes = [];
+    let popups = [];
+    let blinkTimer = 0;
+    let resultGuardTimer = 0;
+    let lastTimestamp = 0;
+
+    // 音声管理（Web Audio API・矩形波）
+    let soundEnabled = true;
+    let audioCtx = null;
+
+    // ハイスコアをlocalStorageから読み込む
+    function loadHighScore() {
+      try {
+        const saved = Number(localStorage.getItem(HIGH_SCORE_KEY));
+        return Number.isFinite(saved) && saved > 0 ? saved : 0;
+      } catch (e) {
+        return 0;
+      }
+    }
+
+    // ハイスコアをlocalStorageへ保存する
+    function saveHighScore(value) {
+      try {
+        localStorage.setItem(HIGH_SCORE_KEY, String(value));
+      } catch (e) {}
+    }
+
+    // 画面幅・高さに収まる最大の整数倍スケール（1x〜3x）でCanvasを拡大表示
+    function updateCanvasScale() {
+      const isNarrow = window.innerWidth <= 460;
+      const horizMargin = isNarrow ? 34 : 96;
+      const vertMargin = isNarrow ? 260 : 280;
+      const maxByWidth = Math.floor((window.innerWidth - horizMargin) / SCREEN_W);
+      const maxByHeight = Math.floor((window.innerHeight - vertMargin) / SCREEN_H);
+      const scale = Math.max(1, Math.min(3, maxByWidth, maxByHeight));
+
+      canvas.style.width = `${SCREEN_W * scale}px`;
+      canvas.style.height = `${SCREEN_H * scale}px`;
+    }
+
+    // ==============================
+    // Web Audio API（矩形波サウンド）
+    // ==============================
+    function ensureAudioContext() {
+      if (!soundEnabled) return null;
+      try {
+        if (!audioCtx) {
+          const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+          audioCtx = new AudioContextClass();
+        }
+        if (audioCtx.state === "suspended") {
+          audioCtx.resume();
+        }
+        return audioCtx;
+      } catch (e) {
+        return null;
+      }
+    }
+
+    // 指定した周波数と長さの矩形波ノートを予約再生する
+    function playSquareTone(freq, startOffset, duration, volume = 0.08) {
+      const ac = ensureAudioContext();
+      if (!ac) return;
+
+      const now = ac.currentTime + startOffset;
+      const osc = ac.createOscillator();
+      const gain = ac.createGain();
+
+      osc.type = "square";
+      osc.frequency.setValueAtTime(freq, now);
+
+      gain.gain.setValueAtTime(volume, now);
+      gain.gain.setValueAtTime(volume, now + Math.max(0.01, duration - 0.012));
+      gain.gain.linearRampToValueAtTime(0.0001, now + duration);
+
+      osc.connect(gain);
+      gain.connect(ac.destination);
+      osc.start(now);
+      osc.stop(now + duration + 0.01);
+    }
+
+    // 開始音（夏祭りの太鼓・笛をイメージした上昇音）
+    function playStartSound() {
+      playSquareTone(523.25, 0.00, 0.07, 0.08);
+      playSquareTone(659.25, 0.07, 0.07, 0.08);
+      playSquareTone(783.99, 0.14, 0.07, 0.08);
+      playSquareTone(1046.5, 0.21, 0.15, 0.09);
+    }
+
+    // すくい成功音（水から引き上げる軽快な高音ピコン）
+    function playScoopCatchSound(count) {
+      playSquareTone(659.25, 0.00, 0.045, 0.08); // E5
+      playSquareTone(987.77, 0.045, 0.06, 0.08); // B5
+      if (count >= 2) {
+        playSquareTone(1318.5, 0.10, 0.11, 0.09); // E6（複数匹同時すくい）
+      }
+    }
+
+    // 空振り音（水を空振りした低い水音）
+    function playMissSound() {
+      playSquareTone(230, 0.00, 0.05, 0.09);
+      playSquareTone(165, 0.05, 0.09, 0.09);
+    }
+
+    // 終了音（タイムアップ・ポイ破れ時の下降フレーズ）
+    function playEndSound() {
+      playSquareTone(783.99, 0.00, 0.10, 0.09);
+      playSquareTone(659.25, 0.11, 0.10, 0.09);
+      playSquareTone(523.25, 0.22, 0.10, 0.09);
+      playSquareTone(392.00, 0.33, 0.28, 0.09);
+    }
+
+    // ==============================
+    // ドット文字・スプライト描画ユーティリティ
+    // ==============================
+    function measurePixelText(text, scale = 1) {
+      const len = String(text).length;
+      return len > 0 ? len * 4 * scale - scale : 0;
+    }
+
+    function drawPixelText(text, x, y, color, scale = 1, align = "left") {
+      const upper = String(text).toUpperCase();
+      const charStep = 4 * scale;
+      const totalWidth = measurePixelText(upper, scale);
+
+      let startX = Math.round(x);
+      if (align === "center") {
+        startX = Math.round(x - totalWidth / 2);
+      } else if (align === "right") {
+        startX = Math.round(x - totalWidth);
+      }
+      const startY = Math.round(y);
+
+      ctx.fillStyle = color;
+      for (let i = 0; i < upper.length; i += 1) {
+        const glyph = FONT_EN[upper[i]] || FONT_EN[" "];
+        const gx = startX + i * charStep;
+        for (let row = 0; row < 5; row += 1) {
+          for (let col = 0; col < 3; col += 1) {
+            if (glyph[row][col] === "1") {
+              ctx.fillRect(gx + col * scale, startY + row * scale, scale, scale);
+            }
+          }
+        }
+      }
+    }
+
+    // 文字列配列で定義したドットスプライトを整数座標で描画（左右反転対応）
+    function drawSprite(sprite, x, y, flipX = false) {
+      const startX = Math.round(x);
+      const startY = Math.round(y);
+      for (let row = 0; row < sprite.length; row += 1) {
+        const line = sprite[row];
+        const width = line.length;
+        for (let col = 0; col < width; col += 1) {
+          const ch = line[col];
+          if (ch === ".") continue;
+          const drawCol = flipX ? width - 1 - col : col;
+          ctx.fillStyle = PALETTE_MAP[ch];
+          ctx.fillRect(startX + drawCol, startY + row, 1, 1);
+        }
+      }
+    }
+
+    // ==============================
+    // 金魚の生成・AI移動
+    // ==============================
+    function createGoldfish(spawnAtEdge = false) {
+      const kind = Math.random() < 0.6 ? "wakin" : "ryukin";
+      const speed = (kind === "wakin" ? 18 : 14) + Math.random() * 14;
+      const dir = Math.random() < 0.5 ? 1 : -1;
+
+      let x = TANK.left + 8 + Math.random() * (TANK.right - TANK.left - 16);
+      const y = TANK.top + 6 + Math.random() * (TANK.bottom - TANK.top - 12);
+
+      if (spawnAtEdge) {
+        x = dir > 0 ? TANK.left + 2 : TANK.right - 2;
+      }
+
+      return {
+        kind,
+        x,
+        y,
+        dir,
+        speed,
+        phase: Math.random() * Math.PI * 2,
+        turnTimer: 1.5 + Math.random() * 2.5,
+        fleeTimer: 0
+      };
+    }
+
+    function initFishes() {
+      fishes = [];
+      for (let i = 0; i < FISH_TARGET_COUNT; i += 1) {
+        fishes.push(createGoldfish(false));
+      }
+    }
+
+    // ==============================
+    // 画面描画（すべてGB4色・160x144）
+    // ==============================
+    // 画面上部のすくった数・ポイ耐久ゲージ・残り時間HUD（Y: 0..12）
+    function drawHud() {
+      ctx.fillStyle = GB.DARKEST;
+      ctx.fillRect(0, 0, SCREEN_W, 13);
+
+      // すくえた金魚の数
+      drawPixelText(`FISH:${String(caughtCount).padStart(2, "0")}`, 4, 4, GB.LIGHTEST, 1, "left");
+
+      // ポイの耐久ゲージ
+      drawPixelText("POI", 50, 4, GB.LIGHT, 1, "left");
+      const barX = 64;
+      const barY = 3;
+      const barW = 44;
+      const barH = 7;
+      ctx.fillStyle = GB.LIGHTEST;
+      ctx.fillRect(barX, barY, barW, barH);
+      ctx.fillStyle = GB.DARKEST;
+      ctx.fillRect(barX + 1, barY + 1, barW - 2, barH - 2);
+
+      const fillW = Math.max(0, Math.round((durability / 100) * (barW - 2)));
+      const isLowDura = durability <= 25 && Math.floor(blinkTimer * 10) % 2 === 0;
+      if (fillW > 0) {
+        ctx.fillStyle = isLowDura ? GB.LIGHT : GB.LIGHTEST;
+        ctx.fillRect(barX + 1, barY + 1, fillW, barH - 2);
+      }
+
+      // 残り時間
+      const remainSec = Math.ceil(Math.max(0, timeLeft));
+      const timeText = `TM:${String(remainSec).padStart(2, "0")}`;
+      const isUrgent = gameState === "playing" && remainSec <= 5 && Math.floor(blinkTimer * 6) % 2 === 0;
+      if (isUrgent) {
+        const badgeW = measurePixelText(timeText, 1) + 4;
+        ctx.fillStyle = GB.LIGHTEST;
+        ctx.fillRect(SCREEN_W - badgeW - 2, 2, badgeW, 9);
+        drawPixelText(timeText, SCREEN_W - 4, 4, GB.DARKEST, 1, "right");
+      } else {
+        drawPixelText(timeText, SCREEN_W - 4, 4, GB.LIGHTEST, 1, "right");
+      }
+    }
+
+    // 水槽の背景・水面波紋・小石を描く
+    function drawTank() {
+      // 水槽外枠（木のフチ）
+      ctx.fillStyle = GB.DARK;
+      ctx.fillRect(0, 13, SCREEN_W, SCREEN_H - 13);
+
+      // 水面エリア（Y: 16..141）
+      ctx.fillStyle = GB.LIGHT;
+      ctx.fillRect(3, 16, SCREEN_W - 6, SCREEN_H - 19);
+
+      // 水槽内側の縁影
+      ctx.fillStyle = GB.DARKEST;
+      ctx.fillRect(2, 15, SCREEN_W - 4, 1);
+      ctx.fillRect(2, SCREEN_H - 3, SCREEN_W - 4, 1);
+      ctx.fillRect(2, 15, 1, SCREEN_H - 17);
+      ctx.fillRect(SCREEN_W - 3, 15, 1, SCREEN_H - 17);
+
+      // 水底の小さな砂利ドット（さりげない奥行き表現）
+      ctx.fillStyle = GB.DARK;
+      const pebbles = [
+        [18, 128], [46, 36], [78, 118], [118, 42],
+        [136, 124], [30, 86], [104, 88], [64, 62]
+      ];
+      pebbles.forEach(([px, py]) => {
+        ctx.fillRect(px, py, 2, 1);
+      });
+
+      // 水面のきらめき波ライン
+      ctx.fillStyle = GB.LIGHTEST;
+      for (let i = 0; i < 6; i += 1) {
+        const wy = 24 + i * 21;
+        const wx = 14 + ((i * 29 + Math.floor(blinkTimer * 8)) % 116);
+        ctx.fillRect(wx, wy, 10, 1);
+        ctx.fillRect(wx + 3, wy + 1, 4, 1);
+      }
+
+      // すくい操作時の広がる水波紋
+      ripples.forEach((rp) => {
+        const r = Math.round(rp.radius);
+        const cx = Math.round(rp.x);
+        const cy = Math.round(rp.y);
+        ctx.fillStyle = GB.LIGHTEST;
+        for (let deg = 0; deg < 360; deg += 15) {
+          const rad = (deg * Math.PI) / 180;
+          const rx = Math.round(cx + Math.cos(rad) * r);
+          const ry = Math.round(cy + Math.sin(rad) * r);
+          if (rx > 3 && rx < SCREEN_W - 4 && ry > 16 && ry < SCREEN_H - 4) {
+            ctx.fillRect(rx, ry, 1, 1);
+          }
+        }
+      });
+    }
+
+    // 泳ぐ金魚たちを描画
+    function drawFishes() {
+      fishes.forEach((fish) => {
+        const frameIdx = Math.floor(blinkTimer * 7 + fish.phase) % 2;
+        const sprite = fish.kind === "wakin" ? WAKIN_FRAMES[frameIdx] : RYUKIN_FRAMES[frameIdx];
+        const drawX = Math.round(fish.x - sprite[0].length / 2);
+        const drawY = Math.round(fish.y - sprite.length / 2);
+        drawSprite(sprite, drawX, drawY, fish.dir < 0);
+      });
+
+      // すくい上げられて水面から跳ね上がる金魚演出
+      liftedFishes.forEach((lf) => {
+        const sprite = lf.kind === "wakin" ? WAKIN_FRAMES[0] : RYUKIN_FRAMES[0];
+        const drawX = Math.round(lf.x - sprite[0].length / 2);
+        const drawY = Math.round(lf.y - sprite.length / 2);
+        drawSprite(sprite, drawX, drawY, lf.dir < 0);
+      });
+    }
+
+    // ポイ（すくい網）をドット円＋持ち手で描画（耐久残量で和紙の破れ具合が変化）
+    function drawPoi() {
+      const dipY = scoopAnimTimer > 0 ? Math.round(Math.sin((scoopAnimTimer / 0.22) * Math.PI) * 3) : 0;
+      const cx = Math.round(poiX);
+      const cy = Math.round(poiY) + dipY;
+      const r = POI_RADIUS;
+
+      // 1. 和紙膜（耐久ゼロ時は破れて穴あきになる）
+      for (let dy = -r; dy <= r; dy += 1) {
+        for (let dx = -r; dx <= r; dx += 1) {
+          const d2 = dx * dx + dy * dy;
+          if (d2 >= 81) continue; // 内側(r < 9)のみ和紙を描画
+
+          if (durability <= 0) {
+            // 破れた後はフチにわずかな紙切れだけ残す
+            if (d2 >= 56 && (dx + dy) % 3 === 0) {
+              ctx.fillStyle = GB.LIGHTEST;
+              ctx.fillRect(cx + dx, cy + dy, 1, 1);
+            }
+            continue;
+          }
+
+          // 耐久が60%以下になると破れ目が入る
+          if (durability <= 60 && dx === 0 && Math.abs(dy) <= 3) {
+            continue;
+          }
+          // 耐久が30%以下になるとさらに斜めの裂け目が増える
+          if (durability <= 30 && Math.abs(dx - dy) <= 1 && Math.abs(dx) <= 4) {
+            continue;
+          }
+
+          // 和紙の質感（白緑ベースに控えめな網目ドット）
+          const isMesh = (dx + dy) % 4 === 0 && (dx - dy) % 4 === 0;
+          ctx.fillStyle = isMesh ? GB.LIGHT : GB.LIGHTEST;
+          ctx.fillRect(cx + dx, cy + dy, 1, 1);
+        }
+      }
+
+      // 2. ポイのプラスチック枠（二重リング）
+      for (let dy = -r; dy <= r; dy += 1) {
+        for (let dx = -r; dx <= r; dx += 1) {
+          const d2 = dx * dx + dy * dy;
+          if (d2 > r * r || d2 < 81) continue;
+          ctx.fillStyle = d2 >= 105 ? GB.DARKEST : GB.DARK;
+          ctx.fillRect(cx + dx, cy + dy, 1, 1);
+        }
+      }
+
+      // 3. 右下へ伸びるポイの持ち手（8px）
+      for (let i = 0; i < 8; i += 1) {
+        const hx = cx + 8 + i;
+        const hy = cy + 8 + i;
+        ctx.fillStyle = GB.DARKEST;
+        ctx.fillRect(hx - 1, hy, 3, 2);
+        ctx.fillStyle = GB.DARK;
+        ctx.fillRect(hx, hy, 1, 1);
+      }
+    }
+
+    // タイトル画面を描画（装飾だけの文字や囲み枠は入れない）
+    function drawTitleScreen() {
+      ctx.fillStyle = GB.LIGHTEST;
+      ctx.fillRect(0, 0, SCREEN_W, SCREEN_H);
+
+      // 上部タイトル帯
+      ctx.fillStyle = GB.DARKEST;
+      ctx.fillRect(0, 0, SCREEN_W, 30);
+      drawPixelText("GOLDFISH SCOOP", SCREEN_W / 2, 7, GB.LIGHTEST, 2, "center");
+      drawPixelText("POCKET JAPAN 06", SCREEN_W / 2, 21, GB.LIGHT, 1, "center");
+
+      // 中央に泳ぐ金魚とポイのプレビューを配置
+      ctx.fillStyle = GB.LIGHT;
+      ctx.fillRect(24, 42, 112, 38);
+      ctx.fillStyle = GB.DARK;
+      ctx.fillRect(24, 42, 112, 1);
+      ctx.fillRect(24, 79, 112, 1);
+
+      const swimOffset = Math.round(Math.sin(blinkTimer * 2.5) * 14);
+      const frame = Math.floor(blinkTimer * 6) % 2;
+      drawSprite(WAKIN_FRAMES[frame], 52 + swimOffset, 52, swimOffset < 0);
+      drawSprite(RYUKIN_FRAMES[frame], 94 - swimOffset, 64, swimOffset > 0);
+
+      // ハイスコアとルール案内
+      drawPixelText(
+        `BEST: ${String(highScore).padStart(2, "0")} FISH`,
+        SCREEN_W / 2,
+        88,
+        GB.DARKEST,
+        1,
+        "center"
+      );
+      drawPixelText("45 SEC / WATCH POI LIFE!", SCREEN_W / 2, 100, GB.DARK, 1, "center");
+
+      // 点滅する開始ボタン案内
+      if (Math.floor(blinkTimer * 2.5) % 2 === 0) {
+        ctx.fillStyle = GB.DARKEST;
+        ctx.fillRect(20, 116, 120, 16);
+        drawPixelText("TAP OR PRESS A!", SCREEN_W / 2, 122, GB.LIGHTEST, 1, "center");
+      }
+    }
+
+    // ランク判定（すくえた金魚の数に応じてS〜C）
+    function getRank(count) {
+      if (count >= 12) return "S";
+      if (count >= 8) return "A";
+      if (count >= 4) return "B";
+      return "C";
+    }
+
+    // 終了時の結果画面を描画
+    function drawResultOverlay() {
+      ctx.fillStyle = GB.LIGHTEST;
+      ctx.fillRect(0, 0, SCREEN_W, SCREEN_H);
+
+      // 上部見出し帯（時間切れかポイ破損かで文言を切り替え）
+      ctx.fillStyle = GB.DARKEST;
+      ctx.fillRect(0, 0, SCREEN_W, 24);
+      const heading = endReason === "broke" ? "POI BROKE!" : "TIME UP!";
+      drawPixelText(heading, SCREEN_W / 2, 7, GB.LIGHTEST, 2, "center");
+
+      // 結果項目一覧
+      drawPixelText(`CAUGHT: ${String(caughtCount).padStart(2, "0")}`, 22, 34, GB.DARKEST, 1, "left");
+      drawPixelText(`MISSES: ${String(missCount).padStart(2, "0")}`, 22, 46, GB.DARK, 1, "left");
+      drawPixelText(`POI   : ${String(durability).padStart(3, " ")}%`, 22, 58, GB.DARK, 1, "left");
+      drawPixelText(`BEST  : ${String(highScore).padStart(2, "0")}`, 22, 70, GB.DARKEST, 1, "left");
+
+      if (isNewBest) {
+        drawPixelText("NEW!", 138, 70, GB.DARKEST, 1, "right");
+      }
+
+      // ランク表示（S〜C）
+      drawPixelText("RANK", 22, 92, GB.DARKEST, 1, "left");
+      ctx.fillStyle = GB.DARKEST;
+      ctx.fillRect(62, 86, 22, 17);
+      drawPixelText(getRank(caughtCount), 73, 90, GB.LIGHTEST, 2, "center");
+
+      // リトライボタン
+      ctx.fillStyle = GB.DARKEST;
+      ctx.fillRect(RETRY_RECT.x, RETRY_RECT.y, RETRY_RECT.w, RETRY_RECT.h);
+      drawPixelText("RETRY", SCREEN_W / 2, RETRY_RECT.y + 7, GB.LIGHTEST, 1, "center");
+    }
+
+    // ==============================
+    // ゲーム進行ロジック
+    // ==============================
+    function startGame() {
+      ensureAudioContext();
+      gameState = "playing";
+      endReason = "time";
+      caughtCount = 0;
+      missCount = 0;
+      isNewBest = false;
+      timeLeft = GAME_DURATION;
+      poiX = 80;
+      poiY = 82;
+      poiTarget = null;
+      durability = 100;
+      scoopAnimTimer = 0;
+      breakTimer = 0;
+      shakeTimer = 0;
+      resultGuardTimer = 0;
+      ripples = [];
+      liftedFishes = [];
+      popups = [];
+
+      initFishes();
+      startBtn.textContent = "RETRY";
+      playStartSound();
+    }
+
+    function finishGame(reason) {
+      endReason = reason;
+      gameState = "result";
+      resultGuardTimer = 0.45; // 終了直後の誤リトライ防止
+      isNewBest = false;
+      if (caughtCount > highScore) {
+        highScore = caughtCount;
+        isNewBest = true;
+        saveHighScore(highScore);
+      }
+      playEndSound();
+    }
+
+    // ポイ座標を水槽内の可動範囲に収める
+    function clampPoiPosition() {
+      poiX = Math.max(TANK.left + 4, Math.min(TANK.right - 6, poiX));
+      poiY = Math.max(TANK.top + 4, Math.min(TANK.bottom - 6, poiY));
+    }
+
+    // Aボタン（またはタップ）ですくう処理
+    function performScoop() {
+      if (gameState === "title") {
+        startGame();
+        return;
+      }
+      if (gameState === "result") {
+        if (resultGuardTimer <= 0) startGame();
+        return;
+      }
+      if (breakTimer > 0 || durability <= 0) return;
+
+      scoopAnimTimer = 0.22;
+      ripples.push({ x: poiX, y: poiY, radius: 5, maxRadius: 20 });
+
+      // ポイの網の内側に入っている金魚を判定
+      const caughtIndices = [];
+      for (let i = 0; i < fishes.length; i += 1) {
+        const dist = Math.hypot(fishes[i].x - poiX, fishes[i].y - poiY);
+        if (dist <= POI_RADIUS + 1.5) {
+          caughtIndices.push(i);
+        }
+      }
+
+      if (caughtIndices.length > 0) {
+        // すくい成功：耐久を少し減らし、すくった数を加算
+        durability = Math.max(0, durability - CATCH_DURABILITY_LOSS);
+        caughtCount += caughtIndices.length;
+
+        // すくわれた金魚を上から取り出し、新しい金魚を補充
+        for (let i = caughtIndices.length - 1; i >= 0; i -= 1) {
+          const idx = caughtIndices[i];
+          const fish = fishes[idx];
+          liftedFishes.push({
+            kind: fish.kind,
+            x: fish.x,
+            y: fish.y,
+            dir: fish.dir,
+            timer: 0.35
+          });
+          fishes.splice(idx, 1);
+          fishes.push(createGoldfish(true));
+        }
+
+        popups.push({
+          text: `+${caughtIndices.length}`,
+          x: poiX,
+          y: poiY - 14,
+          timer: 0.45
+        });
+
+        playScoopCatchSound(caughtIndices.length);
+      } else {
+        // 空振り：耐久が大きく減少し、近くの金魚が驚いて逃げる
+        durability = Math.max(0, durability - MISS_DURABILITY_LOSS);
+        missCount += 1;
+        shakeTimer = 0.2;
+
+        fishes.forEach((fish) => {
+          const dx = fish.x - poiX;
+          const dy = fish.y - poiY;
+          const dist = Math.hypot(dx, dy);
+          if (dist < 38) {
+            fish.dir = dx >= 0 ? 1 : -1;
+            fish.fleeTimer = 0.7;
+          }
+        });
+
+        popups.push({
+          text: "MISS",
+          x: poiX,
+          y: poiY - 14,
+          timer: 0.42
+        });
+
+        playMissSound();
+      }
+
+      // 耐久ゼロでポイが破れたら短い演出後に終了
+      if (durability <= 0) {
+        durability = 0;
+        breakTimer = 0.45;
+      }
+    }
+
+    // 毎フレームの状態更新
+    function update(dt) {
+      blinkTimer += dt;
+
+      if (gameState === "result") {
+        if (resultGuardTimer > 0) {
+          resultGuardTimer = Math.max(0, resultGuardTimer - dt);
+        }
+        return;
+      }
+
+      if (gameState !== "playing") return;
+
+      // ポイ破損演出中はカウントダウン完了後に結果画面へ遷移
+      if (breakTimer > 0) {
+        breakTimer -= dt;
+        if (breakTimer <= 0) {
+          finishGame("broke");
+        }
+        return;
+      }
+
+      // 残り時間のカウントダウン
+      timeLeft -= dt;
+      if (timeLeft <= 0) {
+        timeLeft = 0;
+        finishGame("time");
+        return;
+      }
+
+      // 十字キー・キーボードによるポイ移動
+      let moveX = 0;
+      let moveY = 0;
+      if (activeDirs.has("left")) moveX -= 1;
+      if (activeDirs.has("right")) moveX += 1;
+      if (activeDirs.has("up")) moveY -= 1;
+      if (activeDirs.has("down")) moveY += 1;
+
+      if (moveX !== 0 || moveY !== 0) {
+        poiTarget = null; // 十字キー入力時はタップ目標を解除
+        const norm = Math.hypot(moveX, moveY);
+        poiX += (moveX / norm) * POI_SPEED * dt;
+        poiY += (moveY / norm) * POI_SPEED * dt;
+        clampPoiPosition();
+      } else if (poiTarget) {
+        // タップ指定位置へスムーズに移動
+        const dx = poiTarget.x - poiX;
+        const dy = poiTarget.y - poiY;
+        const dist = Math.hypot(dx, dy);
+        if (dist <= 2) {
+          poiX = poiTarget.x;
+          poiY = poiTarget.y;
+          poiTarget = null;
+        } else {
+          const step = Math.min(dist, POI_SPEED * 1.35 * dt);
+          poiX += (dx / dist) * step;
+          poiY += (dy / dist) * step;
+          clampPoiPosition();
+        }
+      }
+
+      // 金魚の遊泳AI更新
+      fishes.forEach((fish) => {
+        const speedMult = fish.fleeTimer > 0 ? 2.1 : 1.0;
+        if (fish.fleeTimer > 0) {
+          fish.fleeTimer = Math.max(0, fish.fleeTimer - dt);
+        }
+
+        fish.x += fish.dir * fish.speed * speedMult * dt;
+        fish.y += Math.sin(blinkTimer * 3.2 + fish.phase) * 7 * dt;
+
+        // ランダムな方向転換
+        fish.turnTimer -= dt;
+        if (fish.turnTimer <= 0) {
+          fish.turnTimer = 1.6 + Math.random() * 2.6;
+          if (Math.random() < 0.45) {
+            fish.dir *= -1;
+          }
+        }
+
+        // 水槽の壁で折り返す
+        if (fish.x < TANK.left) {
+          fish.x = TANK.left;
+          fish.dir = 1;
+        } else if (fish.x > TANK.right) {
+          fish.x = TANK.right;
+          fish.dir = -1;
+        }
+        fish.y = Math.max(TANK.top, Math.min(TANK.bottom, fish.y));
+      });
+
+      // アニメーション・波紋・ポップアップの更新
+      if (scoopAnimTimer > 0) scoopAnimTimer = Math.max(0, scoopAnimTimer - dt);
+      if (shakeTimer > 0) shakeTimer = Math.max(0, shakeTimer - dt);
+
+      ripples.forEach((rp) => {
+        rp.radius += 36 * dt;
+      });
+      ripples = ripples.filter((rp) => rp.radius < rp.maxRadius);
+
+      liftedFishes.forEach((lf) => {
+        lf.y -= 26 * dt;
+        lf.timer -= dt;
+      });
+      liftedFishes = liftedFishes.filter((lf) => lf.timer > 0);
+
+      popups.forEach((p) => {
+        p.y -= 18 * dt;
+        p.timer -= dt;
+      });
+      popups = popups.filter((p) => p.timer > 0);
+    }
+
+    // 1フレーム分の描画処理
+    function render() {
+      if (gameState === "title") {
+        drawTitleScreen();
+        return;
+      }
+
+      if (gameState === "result") {
+        drawResultOverlay();
+        return;
+      }
+
+      const shakeX = shakeTimer > 0 ? (Math.floor(shakeTimer * 45) % 2 === 0 ? -1 : 1) : 0;
+
+      ctx.save();
+      ctx.fillStyle = GB.DARKEST;
+      ctx.fillRect(0, 0, SCREEN_W, SCREEN_H);
+      ctx.translate(shakeX, 0);
+
+      drawTank();
+      drawFishes();
+      drawPoi();
+
+      // 得点・MISSポップアップ
+      popups.forEach((p) => {
+        const py = Math.round(p.y);
+        const pw = measurePixelText(p.text, 1) + 4;
+        ctx.fillStyle = GB.LIGHTEST;
+        ctx.fillRect(Math.round(p.x - pw / 2), py - 1, pw, 7);
+        drawPixelText(p.text, p.x, py, GB.DARKEST, 1, "center");
+      });
+
+      drawHud();
+      ctx.restore();
+    }
+
+    // メインループ
+    function gameLoop(timestamp) {
+      if (!lastTimestamp) lastTimestamp = timestamp;
+      const dt = Math.min(0.05, (timestamp - lastTimestamp) / 1000);
+      lastTimestamp = timestamp;
+
+      update(dt);
+      render();
+      requestAnimationFrame(gameLoop);
+    }
+
+    // ==============================
+    // 入力イベント（画面タップ・本体十字キー・A/Bボタン・キーボード）
+    // ==============================
+    canvas.addEventListener("pointerdown", (event) => {
+      if (event.pointerType === "mouse" && event.button !== 0) return;
+
+      const rect = canvas.getBoundingClientRect();
+      const x = ((event.clientX - rect.left) / rect.width) * SCREEN_W;
+      const y = ((event.clientY - rect.top) / rect.height) * SCREEN_H;
+
+      if (gameState === "title") {
+        startGame();
+        return;
+      }
+
+      if (gameState === "result") {
+        if (resultGuardTimer > 0) return;
+        const inRetry =
+          x >= RETRY_RECT.x &&
+          x <= RETRY_RECT.x + RETRY_RECT.w &&
+          y >= RETRY_RECT.y &&
+          y <= RETRY_RECT.y + RETRY_RECT.h;
+        if (inRetry) {
+          startGame();
+        }
+        return;
+      }
+
+      // プレイ中：ポイの近くをタップした場合は即すくう、離れた場所ならポイを移動
+      const distToPoi = Math.hypot(x - poiX, y - poiY);
+      if (distToPoi <= POI_RADIUS + 6) {
+        performScoop();
+      } else {
+        poiTarget = {
+          x: Math.max(TANK.left + 4, Math.min(TANK.right - 6, x)),
+          y: Math.max(TANK.top + 4, Math.min(TANK.bottom - 6, y))
+        };
+      }
+    });
+
+    // 本体の十字キー（押している間スムーズに移動）
+    dpadButtons.forEach((btn) => {
+      const dir = btn.dataset.dir;
+      btn.addEventListener("pointerdown", (event) => {
+        if (event.pointerType === "mouse" && event.button !== 0) return;
+        event.preventDefault();
+        btn.classList.add("is-pressed");
+        activeDirs.add(dir);
+      });
+
+      const releaseDpad = () => {
+        btn.classList.remove("is-pressed");
+        activeDirs.delete(dir);
+      };
+      btn.addEventListener("pointerup", releaseDpad);
+      btn.addEventListener("pointerleave", releaseDpad);
+      btn.addEventListener("pointercancel", releaseDpad);
+    });
+
+    // 本体のAボタン（押下時すぐすくう）
+    btnA.addEventListener("pointerdown", (event) => {
+      if (event.pointerType === "mouse" && event.button !== 0) return;
+      event.preventDefault();
+      btnA.classList.add("is-pressed");
+      performScoop();
+    });
+
+    const releaseBtnA = () => btnA.classList.remove("is-pressed");
+    btnA.addEventListener("pointerup", releaseBtnA);
+    btnA.addEventListener("pointerleave", releaseBtnA);
+    btnA.addEventListener("pointercancel", releaseBtnA);
+
+    // 本体のBボタン（結果画面ではリトライ）
+    btnB.addEventListener("pointerdown", (event) => {
+      if (event.pointerType === "mouse" && event.button !== 0) return;
+      event.preventDefault();
+      btnB.classList.add("is-pressed");
+      if (gameState === "result" && resultGuardTimer <= 0) {
+        startGame();
+      }
+    });
+
+    const releaseBtnB = () => btnB.classList.remove("is-pressed");
+    btnB.addEventListener("pointerup", releaseBtnB);
+    btnB.addEventListener("pointerleave", releaseBtnB);
+    btnB.addEventListener("pointercancel", releaseBtnB);
+
+    // キーボード操作（矢印/WASDで移動、Space/Z/Enterですくう＆開始）
+    window.addEventListener("keydown", (event) => {
+      const key = event.key.toLowerCase();
+      if (key === "arrowup" || key === "w") {
+        event.preventDefault();
+        activeDirs.add("up");
+      } else if (key === "arrowdown" || key === "s") {
+        event.preventDefault();
+        activeDirs.add("down");
+      } else if (key === "arrowleft" || key === "a") {
+        event.preventDefault();
+        activeDirs.add("left");
+      } else if (key === "arrowright" || key === "d") {
+        event.preventDefault();
+        activeDirs.add("right");
+      } else if (key === " " || key === "z" || key === "enter") {
+        if (event.repeat) return;
+        event.preventDefault();
+        btnA.classList.add("is-pressed");
+        performScoop();
+      }
+    });
+
+    window.addEventListener("keyup", (event) => {
+      const key = event.key.toLowerCase();
+      if (key === "arrowup" || key === "w") activeDirs.delete("up");
+      else if (key === "arrowdown" || key === "s") activeDirs.delete("down");
+      else if (key === "arrowleft" || key === "a") activeDirs.delete("left");
+      else if (key === "arrowright" || key === "d") activeDirs.delete("right");
+      else if (key === " " || key === "z" || key === "enter") {
+        btnA.classList.remove("is-pressed");
+      }
+    });
+
+    // 音のオン/オフ切替
+    soundBtn.addEventListener("click", () => {
+      soundEnabled = !soundEnabled;
+      soundBtn.textContent = soundEnabled ? "SOUND: ON" : "SOUND: OFF";
+      soundBtn.classList.toggle("is-off", !soundEnabled);
+      soundBtn.setAttribute("aria-pressed", String(soundEnabled));
+      if (soundEnabled) {
+        playSquareTone(880, 0, 0.06, 0.07);
+      }
+    });
+
+    // 本体のSTART / RETRYボタン
+    startBtn.addEventListener("click", startGame);
+
+    window.addEventListener("resize", updateCanvasScale);
+
+    // 初期化とループ開始
+    updateCanvasScale();
+    requestAnimationFrame(gameLoop);
+  </script>
+</body>
+</html>
