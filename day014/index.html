@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pocket Japan: Game Select</title>
+<style>
+  /* 本体の色（Day007〜010と同じ --gb-* 変数）と、液晶の4色 */
+  :root {
+    --gb-body: #d6d6ce;
+    --gb-body-shade: #b9b9b0;
+    --gb-bezel: #595d64;
+    --gb-bezel-dark: #41444a;
+    --gb-text: #45484f;
+    --gb-led-on: #e53935;
+    --lcd-0: #0f380f;
+    --lcd-1: #306230;
+    --lcd-2: #8bac0f;
+    --lcd-3: #9bbc0f;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    min-height: 100vh;
+    display: flex;
+    justify-content: center;
+    align-items: flex-start;
+    padding: clamp(12px, 4vw, 40px) 12px;
+    background: #2b2d31;
+    font-family: "Courier New", Consolas, "MS Gothic", monospace;
+  }
+  /* 本体 */
+  .body {
+    width: min(100%, 420px);
+    background: var(--gb-body);
+    border-radius: 14px 14px 56px 14px;
+    padding: 20px 20px 36px;
+    box-shadow: inset -4px -6px 0 var(--gb-body-shade), 0 10px 24px rgba(0,0,0,.4);
+  }
+  /* 液晶枠 */
+  .bezel {
+    background: var(--gb-bezel);
+    border-radius: 10px 10px 32px 10px;
+    padding: 14px 18px 18px;
+    box-shadow: inset 0 -3px 0 var(--gb-bezel-dark);
+  }
+  .bezel__top {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    color: #b9bcc2;
+    font-size: 10px;
+    margin-bottom: 10px;
+  }
+  .led {
+    width: 8px; height: 8px; border-radius: 50%;
+    background: var(--gb-led-on);
+    box-shadow: 0 0 6px var(--gb-led-on);
+  }
+  /* 液晶画面（ゲーム選択） */
+  .lcd {
+    background: var(--lcd-3);
+    color: var(--lcd-0);
+    padding: 14px 12px;
+    min-height: 300px;
+  }
+  .lcd h1 {
+    margin: 0 0 4px;
+    font-size: clamp(20px, 6vw, 26px);
+    letter-spacing: 2px;
+    text-align: center;
+  }
+  .lcd__sub {
+    margin: 0 0 14px;
+    text-align: center;
+    font-size: 12px;
+    color: var(--lcd-1);
+  }
+  .games {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+  .games a {
+    display: flex;
+    gap: 8px;
+    padding: 7px 6px;
+    color: var(--lcd-0);
+    text-decoration: none;
+    font-size: clamp(13px, 3.8vw, 15px);
+    font-weight: 700;
+  }
+  .games a::before { content: " "; width: 1ch; white-space: pre; }
+  /* 選択中の行はカーソルと反転表示 */
+  .games a:hover, .games a:focus-visible, .games a.is-selected {
+    background: var(--lcd-0);
+    color: var(--lcd-3);
+    outline: none;
+  }
+  .games a:hover::before, .games a:focus-visible::before, .games a.is-selected::before { content: ">"; }
+  .games__no { color: inherit; opacity: .75; }
+  .lcd__hint {
+    margin: 14px 0 0;
+    font-size: 11px;
+    text-align: center;
+    color: var(--lcd-1);
+  }
+  .logo {
+    margin: 14px 0 0 4px;
+    color: #2f3a8f;
+    font-weight: 700;
+    font-style: italic;
+    font-size: 18px;
+  }
+  .back {
+    display: block;
+    margin-top: 18px;
+    text-align: center;
+    color: var(--gb-text);
+    font-size: 12px;
+  }
+</style>
+</head>
+<body>
+<div class="body">
+  <div class="bezel">
+    <div class="bezel__top"><span class="led"></span>POWER</div>
+    <div class="lcd">
+      <h1>POCKET JAPAN</h1>
+      <p class="lcd__sub">6 MINI GAMES OF JAPAN</p>
+      <ul class="games" id="games">
+        <li><a href="../day008/"><span class="games__no">01</span>KONBINI NIGHT SHIFT</a></li>
+        <li><a href="../day009/"><span class="games__no">02</span>ONSEN YUMOMI</a></li>
+        <li><a href="../day010/"><span class="games__no">03</span>SHRINE OMIKUJI</a></li>
+        <li><a href="../day011/"><span class="games__no">04</span>SNOW SHOVELING</a></li>
+        <li><a href="../day012/"><span class="games__no">05</span>TRAIN TRANSFER</a></li>
+        <li><a href="../day013/"><span class="games__no">06</span>GOLDFISH SCOOPING</a></li>
+      </ul>
+      <p class="lcd__hint">UP/DOWN: SELECT  ENTER: START</p>
+    </div>
+  </div>
+  <div class="logo">Pocket Japan</div>
+  <a class="back" href="../">100 DAYS CHALLENGE</a>
+</div>
+<script>
+  // キーボードの上下で選択、Enterで開く（マウス・タップはそのままリンクとして動く）
+  const links = Array.from(document.querySelectorAll('#games a'));
+  let index = 0;
+  function select(i) {
+    index = (i + links.length) % links.length;
+    links.forEach((a, n) => a.classList.toggle('is-selected', n === index));
+  }
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'ArrowDown') { select(index + 1); e.preventDefault(); }
+    if (e.key === 'ArrowUp') { select(index - 1); e.preventDefault(); }
+    if (e.key === 'Enter') { links[index].click(); }
+  });
+  links.forEach((a, n) => a.addEventListener('mouseenter', () => select(n)));
+  select(0);
+</script>
+</body>
+</html>
