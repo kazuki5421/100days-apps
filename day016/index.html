@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>カウンター</title>
+  <style>
+    /* 色は2色だけ。達成時は2色を反転させて演出する */
+    :root {
+      --color-light: #f8f8f6;
+      --color-dark: #1f2421;
+      --bg: var(--color-light);
+      --fg: var(--color-dark);
+    }
+    body.is-achieved {
+      --bg: var(--color-dark);
+      --fg: var(--color-light);
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: "Hiragino Kaku Gothic ProN", "Yu Gothic", Meiryo, sans-serif;
+      background-color: var(--bg);
+      color: var(--fg);
+      min-height: 100vh;
+      min-height: 100dvh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 20px 16px 24px;
+      gap: 16px;
+      transition: background-color 0.5s ease, color 0.5s ease;
+      -webkit-user-select: none;
+      user-select: none;
+    }
+
+    .goal {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 15px;
+    }
+    .goal input {
+      font: inherit;
+      width: 6em;
+      padding: 8px 10px;
+      border: 1.5px solid var(--fg);
+      border-radius: 8px;
+      background: transparent;
+      color: var(--fg);
+      text-align: right;
+      -webkit-user-select: text;
+      user-select: text;
+    }
+    .goal__error { font-size: 13px; min-height: 1.2em; }
+
+    /* 大きなタップ領域 */
+    .pad {
+      flex: 1;
+      width: 100%;
+      max-width: 520px;
+      min-height: 300px;
+      border: 2px solid var(--fg);
+      border-radius: 24px;
+      background: transparent;
+      color: var(--fg);
+      font: inherit;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      touch-action: manipulation;
+      -webkit-touch-callout: none;
+    }
+    .pad:active { transform: scale(0.99); }
+    .pad__count {
+      font-family: "Courier New", Consolas, monospace;
+      font-variant-numeric: tabular-nums;
+      font-weight: 700;
+      font-size: clamp(72px, 26vw, 200px);
+      line-height: 1;
+    }
+    .pad__sub { font-size: 15px; opacity: 0.75; }
+    .pad__msg { font-size: clamp(18px, 5vw, 26px); font-weight: 700; min-height: 1.4em; }
+    /* 達成した瞬間だけ数字を弾ませる */
+    .is-pop .pad__count { animation: pop 0.5s ease; }
+    @keyframes pop {
+      40% { transform: scale(1.18); }
+    }
+
+    .actions {
+      display: flex;
+      gap: 12px;
+      width: 100%;
+      max-width: 520px;
+    }
+    .actions button {
+      flex: 1;
+      font: inherit;
+      font-size: 17px;
+      padding: 16px 0;
+      border: 1.5px solid var(--fg);
+      border-radius: 14px;
+      background: transparent;
+      color: var(--fg);
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+  <div class="goal">
+    <label for="goal">目標回数</label>
+    <input type="text" id="goal" inputmode="numeric" autocomplete="off" placeholder="例：30">
+    <span>回</span>
+  </div>
+  <p class="goal__error" id="goalError" role="alert"></p>
+
+  <button type="button" class="pad" id="pad" aria-label="タップで1つ増やす">
+    <span class="pad__count" id="count">0</span>
+    <span class="pad__sub" id="progress">目標なし</span>
+    <span class="pad__msg" id="msg"></span>
+    <span class="pad__sub">タップで＋1／長押しで−1</span>
+  </button>
+
+  <div class="actions">
+    <button type="button" id="minus">−1</button>
+    <button type="button" id="reset">リセット</button>
+  </div>
+
+  <script>
+    // 保存キー（他の日と衝突しないよう day016_ を頭に付ける）
+    const STORAGE_KEY = 'day016_state';
+    const LONG_PRESS_MS = 500;
+
+    function loadState() {
+      try {
+        const s = JSON.parse(localStorage.getItem(STORAGE_KEY)) || {};
+        return {
+          count: Number.isInteger(s.count) && s.count >= 0 ? s.count : 0,
+          goal: Number.isInteger(s.goal) && s.goal > 0 ? s.goal : 0
+        };
+      } catch (e) {
+        return { count: 0, goal: 0 };
+      }
+    }
+    const state = loadState();
+    const save = () => localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+
+    const pad = document.getElementById('pad');
+    const goalInput = document.getElementById('goal');
+    const goalError = document.getElementById('goalError');
+
+    // 画面を状態に合わせる。justReached が true のときだけ弾む演出を付ける
+    function render(justReached) {
+      document.getElementById('count').textContent = state.count;
+      const achieved = state.goal > 0 && state.count >= state.goal;
+      document.body.classList.toggle('is-achieved', achieved);
+      document.getElementById('progress').textContent =
+        state.goal > 0 ? `目標 ${state.goal} 回（あと ${Math.max(state.goal - state.count, 0)} 回）` : '目標なし';
+      document.getElementById('msg').textContent = achieved ? '目標達成！' : '';
+      if (justReached) {
+        pad.classList.remove('is-pop');
+        void pad.offsetWidth; // アニメーションをやり直すため再計算させる
+        pad.classList.add('is-pop');
+      }
+    }
+
+    function change(diff) {
+      const before = state.goal > 0 && state.count >= state.goal;
+      state.count = Math.max(0, state.count + diff);
+      const after = state.goal > 0 && state.count >= state.goal;
+      save();
+      render(!before && after);
+      if (navigator.vibrate && !before && after) navigator.vibrate(200);
+    }
+
+    // 長押し判定。長押しで−1したときは、その後のクリック（＋1）を無視する
+    let pressTimer = null;
+    let longPressed = false;
+    pad.addEventListener('pointerdown', () => {
+      longPressed = false;
+      clearTimeout(pressTimer);
+      pressTimer = setTimeout(() => {
+        longPressed = true;
+        change(-1);
+      }, LONG_PRESS_MS);
+    });
+    ['pointerup', 'pointerleave', 'pointercancel'].forEach((type) =>
+      pad.addEventListener(type, () => clearTimeout(pressTimer))
+    );
+    pad.addEventListener('click', () => {
+      if (longPressed) {
+        longPressed = false;
+        return;
+      }
+      change(1);
+    });
+    pad.addEventListener('contextmenu', (e) => e.preventDefault());
+
+    document.getElementById('minus').addEventListener('click', () => change(-1));
+    document.getElementById('reset').addEventListener('click', () => {
+      if (state.count === 0) return;
+      if (!confirm('カウントを0に戻しますか？')) return;
+      state.count = 0;
+      save();
+      render(false);
+    });
+
+    // 全角数字・カンマを直してから読む（Day003の学び）
+    function parseGoal(text) {
+      const s = text
+        .replace(/[０-９]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0xfee0))
+        .replace(/[,，、\s]/g, '');
+      if (s === '') return 0; // 空欄は目標なし
+      if (!/^\d+$/.test(s)) return null;
+      const n = parseInt(s, 10);
+      return n > 0 && n <= 999999 ? n : null;
+    }
+    goalInput.addEventListener('change', () => {
+      const n = parseGoal(goalInput.value);
+      if (n === null) {
+        goalError.textContent = '1〜999999の数字で入力してください';
+        goalInput.value = state.goal || '';
+        return;
+      }
+      goalError.textContent = '';
+      state.goal = n;
+      goalInput.value = n || '';
+      save();
+      render(false);
+    });
+    goalInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' && !e.isComposing) goalInput.blur();
+    });
+
+    goalInput.value = state.goal || '';
+    render(false);
+  </script>
+</body>
+</html>
