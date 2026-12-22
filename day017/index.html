@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>メモ帳</title>
+  <style>
+    /* 色は紙の色と文字の色の2色だけ */
+    :root {
+      --bg: #f8f8f6;
+      --fg: #1f2421;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: "Hiragino Kaku Gothic ProN", "Yu Gothic", Meiryo, sans-serif;
+      background-color: var(--bg);
+      color: var(--fg);
+      height: 100vh;
+      height: 100dvh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 16px;
+    }
+
+    .memo {
+      width: 100%;
+      max-width: 760px;
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      min-height: 0;
+    }
+
+    .memo__head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      font-size: 14px;
+    }
+    .memo__title { font-size: 16px; font-weight: 700; letter-spacing: 0.05em; }
+    .memo__status { opacity: 0.7; }
+    .memo__status.is-editing { opacity: 1; font-weight: 700; }
+
+    .memo__text {
+      flex: 1;
+      width: 100%;
+      min-height: 0;
+      resize: none;
+      border: none;
+      border-top: 1.5px solid var(--fg);
+      border-bottom: 1.5px solid var(--fg);
+      background: transparent;
+      color: var(--fg);
+      font: inherit;
+      font-size: clamp(16px, 4vw, 18px); /* 16px以上でiPhoneの自動ズームを防ぐ */
+      line-height: 1.8;
+      padding: 14px 2px;
+      outline: none;
+    }
+
+    .memo__foot {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 14px;
+    }
+    .memo__clear {
+      font: inherit;
+      padding: 8px 16px;
+      border: 1.5px solid var(--fg);
+      border-radius: 999px;
+      background: transparent;
+      color: var(--fg);
+      cursor: pointer;
+    }
+    .memo__clear:hover { background: var(--fg); color: var(--bg); }
+  </style>
+</head>
+<body>
+  <main class="memo">
+    <div class="memo__head">
+      <h1 class="memo__title">メモ帳</h1>
+      <span class="memo__status" id="status" aria-live="polite">保存済み</span>
+    </div>
+    <textarea class="memo__text" id="text" placeholder="ここに書くと自動で保存されます" aria-label="メモ"></textarea>
+    <div class="memo__foot">
+      <span id="count">0文字</span>
+      <button type="button" class="memo__clear" id="clear">全消去</button>
+    </div>
+  </main>
+
+  <script>
+    // 保存キー（他の日と衝突しないよう day017_ を頭に付ける）
+    const STORAGE_KEY = 'day017_memo';
+    const SAVE_DELAY_MS = 600; // 打ち終わってから保存するまでの待ち時間
+
+    const text = document.getElementById('text');
+    const status = document.getElementById('status');
+    let saveTimer = null;
+
+    // 文字数（絵文字なども1文字として数えるため Array.from を使う）
+    function updateCount() {
+      document.getElementById('count').textContent = `${Array.from(text.value).length}文字`;
+    }
+
+    function setStatus(editing) {
+      status.textContent = editing ? '編集中…' : '保存済み';
+      status.classList.toggle('is-editing', editing);
+    }
+
+    function save() {
+      clearTimeout(saveTimer);
+      try {
+        localStorage.setItem(STORAGE_KEY, text.value);
+        setStatus(false);
+      } catch (e) {
+        status.textContent = '保存できませんでした';
+      }
+    }
+
+    // 入力のたびに「編集中」にし、少し止まったら保存する
+    text.addEventListener('input', () => {
+      updateCount();
+      setStatus(true);
+      clearTimeout(saveTimer);
+      saveTimer = setTimeout(save, SAVE_DELAY_MS);
+    });
+
+    // タブを閉じる・隠すときは待たずに保存する
+    window.addEventListener('pagehide', save);
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'hidden') save();
+    });
+
+    document.getElementById('clear').addEventListener('click', () => {
+      if (text.value === '') return;
+      if (!confirm('メモをすべて消去します。元に戻せません。よろしいですか？')) return;
+      text.value = '';
+      updateCount();
+      save();
+      text.focus();
+    });
+
+    // 開いたときに保存済みの内容を戻す
+    text.value = localStorage.getItem(STORAGE_KEY) || '';
+    updateCount();
+    setStatus(false);
+  </script>
+</body>
+</html>
