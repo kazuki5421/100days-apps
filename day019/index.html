@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>お年玉シミュレーター</title>
+<style>
+  :root { --bg: #fffaf2; --fg: #b3261e; --ink: #2b2320; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: "Hiragino Kaku Gothic ProN", "Yu Gothic", Meiryo, sans-serif; background: var(--bg); color: var(--ink); padding: 24px 16px; }
+  main { max-width: 480px; margin: 0 auto; }
+  h1 { color: var(--fg); font-size: 22px; text-align: center; margin-bottom: 20px; }
+  table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+  th, td { border-bottom: 1px solid #e5d5c5; padding: 10px 4px; text-align: left; font-size: 15px; }
+  th { font-size: 13px; }
+  th:first-child { width: 30%; }
+  td:first-child { font-weight: 700; }
+  input { width: 100%; font: inherit; font-size: 16px; text-align: right; padding: 8px; border: 1.5px solid var(--fg); border-radius: 8px; background: #fff; }
+  .total { margin: 24px 0 16px; border: 2px solid var(--fg); border-radius: 12px; padding: 16px; text-align: center; }
+  .total__num { display: block; color: var(--fg); font-size: clamp(32px, 11vw, 48px); font-weight: 700; overflow-wrap: anywhere; }
+  .actions { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
+  button { font: inherit; font-size: 14px; padding: 10px 16px; border-radius: 999px; border: 1.5px solid var(--fg); background: transparent; color: var(--fg); cursor: pointer; }
+  .note { font-size: 12px; margin-top: 16px; text-align: center; opacity: 0.7; }
+</style>
+</head>
+<body>
+<main>
+  <h1>お年玉シミュレーター</h1>
+  <table>
+    <thead><tr><th>年齢区分</th><th>1人分の目安（円）</th><th>人数</th></tr></thead>
+    <tbody id="rows"></tbody>
+  </table>
+  <div class="total" aria-live="polite">用意する金額<span class="total__num" id="total">0円</span><span id="people">0人分</span></div>
+  <div class="actions">
+    <button type="button" id="clear">人数をクリア</button>
+    <button type="button" id="reset">目安額を初期値に戻す</button>
+  </div>
+  <p class="note">目安額は自由に書き換えられます。入力内容はこの端末に保存されます。</p>
+</main>
+<script>
+  const STORAGE_KEY = 'day019_settings';
+  const CATEGORIES = [
+    { name: '未就学', amount: 1000 },
+    { name: '小学生', amount: 3000 },
+    { name: '中学生', amount: 5000 },
+    { name: '高校生', amount: 10000 }
+  ];
+  const defaults = () => ({ amounts: CATEGORIES.map((c) => String(c.amount)), counts: CATEGORIES.map(() => '') });
+
+  // 保存内容が壊れていても初期値で開けるようにする
+  function load() {
+    try {
+      const s = JSON.parse(localStorage.getItem(STORAGE_KEY));
+      if (s && s.amounts.length === 4 && s.counts.length === 4) return { amounts: s.amounts.map(String), counts: s.counts.map(String) };
+    } catch (e) { /* 初期値を使う */ }
+    return defaults();
+  }
+  let state = load();
+
+  // 全角数字・カンマを直し、数字だけにする
+  function toNumber(value) {
+    const normalized = value.replace(/[０-９]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0xFEE0)).replace(/[,，\s]/g, '');
+    return /^\d+$/.test(normalized) ? Math.min(Number(normalized), 9999999) : 0;
+  }
+
+  function calc() {
+    let total = 0;
+    let people = 0;
+    CATEGORIES.forEach((_, i) => {
+      const count = toNumber(state.counts[i]);
+      total += toNumber(state.amounts[i]) * count;
+      people += count;
+    });
+    document.getElementById('total').textContent = `${total.toLocaleString('ja-JP')}円`;
+    document.getElementById('people').textContent = `${people.toLocaleString('ja-JP')}人分`;
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) { /* 保存できなくても計算は続ける */ }
+  }
+
+  function makeInput(key, i, label) {
+    const input = document.createElement('input');
+    input.type = 'text';
+    input.inputMode = 'numeric';
+    input.id = `${key}-${i}`;
+    input.value = state[key][i];
+    input.placeholder = '0';
+    input.setAttribute('aria-label', label);
+    input.addEventListener('input', () => { state[key][i] = input.value; calc(); });
+    return input;
+  }
+
+  function build() {
+    const rows = document.getElementById('rows');
+    rows.textContent = '';
+    CATEGORIES.forEach((c, i) => {
+      const tr = rows.insertRow();
+      tr.insertCell().textContent = c.name;
+      tr.insertCell().appendChild(makeInput('amounts', i, `${c.name}の目安額`));
+      tr.insertCell().appendChild(makeInput('counts', i, `${c.name}の人数`));
+    });
+    calc();
+  }
+
+  document.getElementById('clear').addEventListener('click', () => { state.counts = defaults().counts; build(); });
+  document.getElementById('reset').addEventListener('click', () => { state.amounts = defaults().amounts; build(); });
+  build();
+</script>
+</body>
+</html>
