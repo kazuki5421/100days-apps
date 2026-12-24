@@ -1,0 +1,1725 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>花札こいこい</title>
+<meta name="description" content="コンピュータと遊べる花札のこいこい。絵札48枚もすべてコードで描いた、100日アプリチャレンジの特別編です。">
+<meta name="theme-color" content="#c6c59a">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='6' width='20' height='32' rx='3' fill='%231f1b18'/%3E%3Crect x='8' y='2' width='16' height='28' rx='1' fill='%23c8322b'/%3E%3Ccircle cx='16' cy='13' r='6' fill='%23f5ecd7'/%3E%3Cpath d='M8 30v-7q8-6 16 0v7z' fill='%231f1b18'/%3E%3C/svg%3E">
+<style>
+  :root {
+    --tatami: #c6c59a; --tatami-line: rgba(74, 72, 38, 0.13); --ink: #1f1b18; --sub: #4d4a33; --paper: #fbf7ec;
+    --kon: #223458; --shu: #b92a24; --yamabuki: #e9b02f;
+    --mincho: "Hiragino Mincho ProN", "Yu Mincho", "Noto Serif JP", serif;
+    --speed: 1;
+    --mini: clamp(24px, min(8.8vw, 4.3vh), 46px);
+    --fan: clamp(70px, 23vw, 158px);
+    --hand: clamp(46px, min(15.4vw, 11.4vh), 92px);
+    --pad: clamp(8px, 2.4vw, 16px);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  [hidden] { display: none !important; }
+  img { height: auto; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    min-height: 100vh; min-height: 100dvh; color: var(--ink); line-height: 1.6;
+    padding: 0 env(safe-area-inset-right) 0 env(safe-area-inset-left);
+    font-family: "Hiragino Kaku Gothic ProN", "Yu Gothic", Meiryo, sans-serif;
+    background: repeating-linear-gradient(0deg, var(--tatami-line) 0 1px, transparent 1px 5px), repeating-linear-gradient(90deg, transparent 0 46px, var(--tatami-line) 46px 47px), var(--tatami);
+  }
+  button { font: inherit; color: inherit; cursor: pointer; touch-action: manipulation; }
+  :focus-visible { outline: 3px solid var(--shu); outline-offset: 2px; }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+  /* 押すもの */
+  .btn { min-height: 48px; padding: 8px 20px; border: 1.5px solid var(--ink); border-radius: 6px; background: var(--paper); font-weight: 700; }
+  .btn--main { background: var(--shu); border-color: var(--shu); color: #fff; }
+  .btn--small { min-height: 36px; padding: 4px 12px; font-size: 13px; }
+  .btn:disabled { opacity: 0.45; cursor: default; }
+  .link { min-height: 44px; padding: 8px 6px; border: none; background: none; text-decoration: underline; text-underline-offset: 4px; }
+  .choice { display: grid; grid-template-columns: 3em repeat(3, 1fr); align-items: center; border: none; margin-bottom: 12px; }
+  .choice legend { float: left; font-size: 14px; font-weight: 700; }
+  .choice input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+  .choice span { display: block; padding: 10px 4px; border: 1.5px solid var(--ink); margin-left: -1.5px; background: var(--paper); text-align: center; font-size: 14px; cursor: pointer; }
+  .choice input:checked + span { background: var(--ink); color: #fff; font-weight: 700; }
+  .choice input:focus-visible + span { outline: 3px solid var(--shu); outline-offset: 2px; position: relative; z-index: 1; }
+
+  /* 座布団（麻の葉の地紋） */
+  .title__cushion, .field {
+    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='48' height='83.14' viewBox='0 0 48 83.14'%3E%3Cpath d='M0 0L24 13.86L48 0M0 27.71L24 13.86L48 27.71M24 13.86V41.57M0 0V27.71M48 0V27.71M0 27.71L24 41.57L48 27.71M0 55.43L24 41.57L48 55.43M24 41.57V69.28M0 55.43V83.14M48 55.43V83.14M0 55.43L24 69.28L48 55.43M0 83.14L24 69.28L48 83.14M0 27.71V55.43M48 27.71V55.43M0 0L24 41.57L48 0M0 83.14L24 41.57L48 83.14' fill='none' stroke='%23ffffff' stroke-opacity='.075'/%3E%3C/svg%3E"), var(--kon);
+    border-radius: 26px;
+    box-shadow: 0 8px 18px rgba(31, 27, 24, 0.32), inset 0 0 0 5px var(--kon), inset 0 0 0 6px rgba(255, 255, 255, 0.22);
+  }
+
+  /* 最初の画面 */
+  .title { min-height: 100vh; min-height: 100dvh; max-width: 1040px; margin: 0 auto; padding: clamp(16px, 4vw, 40px); display: grid; align-content: center; gap: clamp(20px, 4vw, 48px); }
+  .title__cushion { position: relative; display: flex; flex-direction: row-reverse; align-items: center; justify-content: space-between; gap: 8px; padding: clamp(20px, 5vw, 44px); overflow: hidden; }
+  .title__name { writing-mode: vertical-rl; font-family: var(--mincho); font-weight: 700; color: #fff; font-size: clamp(34px, min(10.4vw, 11vh), 66px); letter-spacing: 0.1em; line-height: 1.15; white-space: nowrap; }
+  .title__fan { position: relative; flex: 1; height: clamp(230px, 64vw, 400px); }
+  .title__fan img { position: absolute; left: 50%; bottom: 6%; width: var(--fan); margin-left: calc(var(--fan) / -2); transform-origin: 50% 130%; transform: rotate(var(--deg)); filter: drop-shadow(0 3px 4px rgba(0, 0, 0, 0.35)); }
+  .title__menu { width: 100%; max-width: 420px; margin: 0 auto; }
+  .title__menu .btn { width: 100%; margin-bottom: 16px; }
+  .title__dare { padding: 14px 14px 0; margin-bottom: 16px; border: 1.5px solid var(--ink); border-radius: 6px; background: var(--paper); font-size: 14px; }
+  .title__dare p { margin-bottom: 10px; }
+  .title__menu .btn small { display: block; font-weight: 400; font-size: 12px; }
+  .title__links { display: flex; justify-content: space-between; font-size: 14px; }
+  @media (min-width: 860px) {
+    :root { --fan: 126px; }
+    .title { grid-template-columns: 1.25fr 1fr; align-items: center; }
+    .title__fan { height: 340px; }
+  }
+
+  /* 対局の画面 */
+  .table { position: relative; height: 100vh; height: 100dvh; min-height: 520px; max-width: 1240px; margin: 0 auto; overflow: hidden; display: grid; gap: clamp(4px, 0.9vh, 10px); grid-template: "bar" auto "rival" auto "field" minmax(0, 1fr) "me" auto "mine" auto / minmax(0, 1fr); padding: 6px var(--pad) calc(8px + env(safe-area-inset-bottom)); }
+  .bar { grid-area: bar; display: flex; align-items: center; gap: 12px; }
+  .bar__month { font-family: var(--mincho); font-weight: 700; font-size: clamp(18px, 5vw, 24px); line-height: 1.2; }
+  .bar__month small { display: block; font-family: "Hiragino Kaku Gothic ProN", "Yu Gothic", Meiryo, sans-serif; font-weight: 400; font-size: 11.5px; line-height: 1.2; }
+  .bar__score { flex: 1; display: flex; flex-wrap: wrap; justify-content: flex-end; column-gap: 12px; font-size: 13px; font-variant-numeric: tabular-nums; }
+  .bar__score b { font-size: 18px; }
+  .side { grid-area: rival; min-width: 0; display: grid; grid-template-columns: auto 1fr; gap: 3px 10px; align-items: center; }
+  .side--me { grid-area: me; display: block; }
+  .side__name { font-size: 12px; font-weight: 700; }
+  .side__backs { height: calc(var(--mini) * 0.8); }
+  .side .taken { grid-column: 1 / -1; }
+  .taken { display: grid; grid-template-columns: 5fr 7fr 7fr 9fr; gap: 8px; height: calc(var(--mini) * 1.6 + 16px); }
+  .taken p { font-size: 11px; line-height: 15px; color: var(--sub); border-top: 1px solid rgba(31, 27, 24, 0.35); white-space: nowrap; }
+  .taken p b { color: var(--ink); font-size: 12px; }
+  .near { display: flex; justify-content: space-between; gap: 10px; width: 100%; min-height: 28px; padding: 3px 0; border: none; background: none; text-align: left; font-size: 12.5px; white-space: nowrap; }
+  .near span { overflow: hidden; text-overflow: ellipsis; }
+  .near u { flex: none; text-underline-offset: 3px; }
+  .near b { color: #8c1712; }
+  .field { grid-area: field; position: relative; min-height: 0; padding: clamp(10px, 2.4vw, 20px); }
+  .field__rest { position: absolute; color: #fff; font-size: 12px; white-space: nowrap; transform: translateX(-50%); }
+  .mine { grid-area: mine; min-width: 0; }
+  .mine__guide { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 40px; }
+  .mine__guide p { font-size: clamp(13px, 3.6vw, 15px); line-height: 1.4; font-weight: 700; word-break: auto-phrase; }
+  .mine__guide .btn { flex: none; }
+  .mine__hand { height: calc(var(--hand) * 1.6 + 14px); }
+  .note { display: none; }
+  @media (min-width: 1000px) and (min-height: 580px) {
+    .table { grid-template: "bar bar" auto "rival note" auto "field note" minmax(0, 1fr) "me note" auto "mine note" auto / minmax(0, 1fr) 270px; column-gap: 24px; }
+    .note { grid-area: note; display: block; padding: 14px 16px; background: var(--paper); border-radius: 6px; align-self: center; }
+    .note h2 { font-size: 16px; }
+    .note h3 { font-size: 13px; margin-top: clamp(2px, 1vh, 8px); }
+    .note .step { padding: clamp(0px, 0.55vh - 2px, 4px) 0; line-height: 1.45; }
+    .near { display: none; }
+  }
+  /* 横向きのスマホ */
+  @media (max-height: 480px) and (min-width: 560px) {
+    :root { --mini: clamp(20px, 6.2vh, 30px); --hand: clamp(40px, 15vh, 70px); --fan: 88px; }
+    .title { grid-template-columns: 1.1fr 1fr; align-items: center; padding: 12px 20px; }
+    .title__cushion { padding: 16px 26px; }
+    .title__fan { height: 220px; }
+    .table { grid-template: "bar bar" auto "rival field" auto "me field" auto "mine mine" minmax(0, 1fr) / minmax(0, 1fr) minmax(0, 1.15fr); gap: 2px 14px; min-height: 336px; }
+    .mine__guide { min-height: 34px; }
+  }
+
+  /* 札。1つの層に重ねて置き、位置はJSで決める */
+  .board { position: absolute; inset: 0; pointer-events: none; }
+  .card { position: absolute; left: 0; top: 0; width: 100px; height: 160px; padding: 0; border: none; background: none; border-radius: 7px; transform-origin: 0 0; perspective: 700px; transition: transform calc(0.36s * var(--speed)) cubic-bezier(0.3, 0.7, 0.3, 1) var(--delay, 0s); }
+  .board.is-still .card, .board.is-still .card__inner { transition: none; }
+  .card:not(:disabled) { pointer-events: auto; }
+  .card:disabled { color: inherit; cursor: default; }
+  /* 札を少し引きずっても、画像のドラッグや長押しのメニューにならないようにする */
+  .card { -webkit-tap-highlight-color: transparent; -webkit-user-select: none; user-select: none; }
+  .card img { pointer-events: none; }
+  .card__inner { display: block; position: relative; width: 100%; height: 100%; transform-style: preserve-3d; transition: transform calc(0.32s * var(--speed)) var(--delay, 0s); }
+  .is-back .card__inner { transform: rotateY(180deg); }
+  .card__face { position: absolute; inset: 0; border-radius: 7px; backface-visibility: hidden; -webkit-backface-visibility: hidden; box-shadow: 0 2px 5px rgba(0, 0, 0, 0.3); }
+  .card__face img { display: block; width: 100%; height: 100%; }
+  .card__back { transform: rotateY(180deg); background: linear-gradient(135deg, #a3231e, #8a1a17); border: 5px solid var(--ink); }
+  .card__month { position: absolute; left: 0; bottom: 0; min-width: 34px; padding: 0 5px; border-radius: 0 7px 0 7px; background: var(--ink); color: #fff; font-size: 23px; font-weight: 700; line-height: 32px; display: none; }
+  .has-numbers .card__month { display: block; }
+  /* 山吹色は「取れる・選べる」の合図だけに使う */
+  .card.is-able .card__front { box-shadow: 0 0 0 4px var(--yamabuki), 0 2px 5px rgba(0, 0, 0, 0.3); }
+  .card.is-picked .card__face, .card.is-target .card__face { box-shadow: 0 0 0 7px var(--yamabuki), 0 10px 18px rgba(0, 0, 0, 0.45); }
+  .card.is-target .card__inner { animation: nod 0.9s ease-in-out infinite alternate; }
+  .card.is-dim .card__face { filter: brightness(0.62); }
+  .card:focus-visible { outline: 6px solid #fff; outline-offset: 4px; box-shadow: 0 0 0 14px var(--shu); }
+  @keyframes nod { to { transform: translateY(-9px); } }
+  .slot { position: absolute; border: 2px dashed var(--yamabuki); border-radius: 6px; background: rgba(233, 176, 47, 0.14); color: #fff; font-size: 12px; font-weight: 700; pointer-events: auto; }
+
+  /* 「こいこい」などの掛け声 */
+  .call { position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none; z-index: 400; visibility: hidden; }
+  .call span { padding: 0.12em 0.5em; background: var(--shu); color: #fff; font-family: var(--mincho); font-weight: 700; font-size: clamp(38px, 13vw, 92px); letter-spacing: 0.06em; line-height: 1.3; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4); }
+  .call.is-on { visibility: visible; }
+  .call.is-on span { animation: call calc(1.15s * var(--speed)) ease-out both; }
+  @keyframes call { 0% { transform: scale(1.6); opacity: 0; } 18% { transform: scale(1); opacity: 1; } 80% { transform: scale(1); opacity: 1; } 100% { transform: scale(1.02); opacity: 0; } }
+
+  /* 重ねて開く紙 */
+  .sheet { width: min(94vw, 640px); max-height: 92vh; max-height: 92dvh; margin: auto; border: none; border-radius: 8px; background: var(--paper); color: var(--ink); box-shadow: 0 12px 40px rgba(0, 0, 0, 0.45); overflow: auto; overscroll-behavior: contain; }
+  .sheet::backdrop { background: rgba(31, 27, 24, 0.5); }
+  .sheet__body { padding: clamp(16px, 4.5vw, 28px) clamp(16px, 4.5vw, 28px) 0; }
+  .sheet h2 { font-family: var(--mincho); font-size: clamp(21px, 6vw, 28px); line-height: 1.35; margin-bottom: 12px; }
+  .sheet h3 { font-size: 16px; margin: 20px 0 6px; }
+  .sheet p, .sheet li { font-size: 15px; text-wrap: pretty; }
+  .sheet ol, .sheet ul { padding-left: 1.4em; }
+  .sheet li { margin-bottom: 6px; }
+  .sheet .sub { color: var(--sub); font-size: 13px; }
+  /* 選ぶボタンは、中身が長くてもいつも見えるようにする */
+  .foot { position: sticky; bottom: -1px; margin-top: 14px; padding: 14px 0 17px; background: linear-gradient(transparent, var(--paper) 14px); }
+  .sheet .stack .btn { width: 100%; }
+  .stack { display: grid; gap: 6px; }
+  .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 10px; }
+  .foot p { padding-bottom: 8px; background: var(--paper); }
+  .sheet .toggle + .pair, .bill + .stack { margin: 16px 0 10px; }
+  .pair .btn { padding: 8px; line-height: 1.4; }
+  .pair small { display: block; font-weight: 400; font-size: 12px; }
+  .sheet--ask { width: min(94vw, 480px); }
+  .cards { display: flex; flex-wrap: wrap; gap: 5px; margin: 8px 0; }
+  .cards img { width: clamp(38px, 11.4vw, 56px); display: block; }
+  .bill { width: 100%; border-collapse: collapse; margin: 8px 0; font-variant-numeric: tabular-nums; }
+  .bill th { text-align: left; font-weight: 400; }
+  .bill td { text-align: right; white-space: nowrap; }
+  .bill thead td { padding-left: 10px; }
+  .bill th:first-child { white-space: nowrap; padding-right: 8px; }
+  .bill th span { display: inline-block; }
+  .bill th, .bill td { padding: 5px 2px; border-bottom: 1px solid rgba(31, 27, 24, 0.2); font-size: 15px; }
+  .bill tr.is-total th, .bill tr.is-total td { font-weight: 700; font-size: 19px; border-bottom: none; }
+  .yaku { padding: 12px 0; border-top: 1px solid rgba(31, 27, 24, 0.2); }
+  .yaku__head { display: flex; align-items: baseline; gap: 10px; }
+  .yaku__head b { font-family: var(--mincho); font-size: 19px; }
+  .yaku__head span:last-child { margin-left: auto; }
+  .yaku__head b, .yaku__head span:last-child { flex: none; }
+  .sheet h2 + .sub { margin-bottom: 12px; }
+  .sheet .sub a { color: inherit; }
+  .steps { list-style: none; padding: 0 !important; }
+  .step { display: grid; grid-template-columns: 5.6em 1fr auto; align-items: center; gap: 8px; padding: 4px 0; font-size: 13px; font-variant-numeric: tabular-nums; }
+  .step i { display: block; height: 8px; border-radius: 4px; background: linear-gradient(90deg, var(--kon) var(--rate), rgba(31, 27, 24, 0.16) var(--rate)); }
+  .step.is-dead { color: #6b675a; } .step.is-dead i { opacity: 0.35; }
+  .step.is-done { font-weight: 700; color: #8c1712; } .step.is-done i { background: var(--shu); }
+  .zukan { display: grid; grid-template-columns: 3.4em repeat(4, 1fr); gap: 8px 6px; align-items: center; }
+  .zukan p { font-size: 13px; font-weight: 700; line-height: 1.35; }
+  .zukan button { border: none; background: none; padding: 0; border-radius: 6px; }
+  .zukan img { display: block; width: 100%; }
+  .big { display: grid; grid-template-columns: minmax(110px, 38%) 1fr; gap: 18px; }
+  .big img { width: 100%; }
+  .toggle { display: flex; align-items: center; justify-content: space-between; min-height: 48px; border-top: 1px solid rgba(31, 27, 24, 0.2); font-size: 15px; }
+  .toggle input { width: 24px; height: 24px; accent-color: var(--shu); }
+  .record { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 10px; margin: 10px 0; }
+  .record div { font-size: 13px; } .record b { display: block; font-size: 24px; line-height: 1.3; }
+  .shot { width: 100%; display: block; border-radius: 4px; margin-top: 14px; }
+  .save { display: block; margin-top: 10px; color: inherit; text-align: center; text-decoration: none; line-height: 28px; }
+  .copy { width: 100%; padding: 8px; font: inherit; font-size: 13px; }
+  .total { margin-top: 12px; } .total b { font-size: 20px; }
+  .versus { display: flex; gap: 24px; align-items: baseline; } .versus b { font-family: var(--mincho); font-size: clamp(38px, 11vw, 52px); line-height: 1.2; margin-left: 8px; }
+  .pair--draw { justify-items: center; text-align: center; margin-top: 12px; }
+  .won { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+  .won p { flex: none; }
+  .won b { font-family: var(--mincho); font-size: clamp(28px, 8vw, 36px); line-height: 1.2; margin-right: 2px; }
+  .flip { display: block; width: 100px; height: 160px; margin-top: 6px; perspective: 700px; }
+
+  @media (prefers-reduced-motion: reduce) {
+    .card, .card__inner { transition-duration: 0.01s; }
+    .card.is-target .card__inner, .call.is-on span { animation: none; }
+  }
+</style>
+</head>
+<body>
+<main class="title" id="title">
+  <div class="title__cushion">
+    <h1 class="title__name">花札こいこい</h1>
+    <div class="title__fan" id="fan" aria-hidden="true"></div>
+  </div>
+  <div class="title__menu">
+    <div class="title__dare" id="dare" hidden><p id="dareText"></p><button type="button" class="btn btn--main" id="dareStart">挑戦を受ける</button></div>
+    <button type="button" class="btn btn--main" id="resume" hidden></button>
+    <form id="setup">
+      <fieldset class="choice">
+        <legend>長さ</legend>
+        <label><input type="radio" name="months" value="3"><span>3か月</span></label>
+        <label><input type="radio" name="months" value="6"><span>6か月</span></label>
+        <label><input type="radio" name="months" value="12"><span>12か月</span></label>
+      </fieldset>
+      <fieldset class="choice">
+        <legend>相手</legend>
+        <label><input type="radio" name="level" value="0"><span>やさしい</span></label>
+        <label><input type="radio" name="level" value="1"><span>ふつう</span></label>
+        <label><input type="radio" name="level" value="2"><span>つよい</span></label>
+      </fieldset>
+      <button type="submit" class="btn btn--main" id="start">はじめる</button>
+    </form>
+    <nav class="title__links" aria-label="遊ぶ前に">
+      <button type="button" class="link" data-panel="guide">遊び方</button>
+      <button type="button" class="link" data-panel="yaku">役の一覧</button>
+      <button type="button" class="link" data-panel="zukan">札の図鑑</button>
+      <button type="button" class="link" data-panel="record">成績</button>
+      <button type="button" class="link" data-panel="settings">設定</button>
+    </nav>
+  </div>
+</main>
+
+<main class="table" id="table" hidden>
+  <header class="bar">
+    <p class="bar__month" id="month"></p>
+    <p class="bar__score"><span>あなた <b id="score0">0</b>文</span><span>相手 <b id="score1">0</b>文</span></p>
+    <button type="button" class="btn btn--small" data-panel="menu">メニュー</button>
+  </header>
+  <section class="side" aria-label="相手">
+    <p class="side__name" id="name1"></p>
+    <div class="side__backs" id="hand1"></div>
+    <div class="taken" id="taken1"></div>
+  </section>
+  <section class="field" id="field" aria-label="場">
+    <p class="field__rest" id="rest"></p>
+  </section>
+  <section class="side side--me" aria-label="あなたの取り札">
+    <div class="taken" id="taken0"></div>
+    <button type="button" class="near" id="near" data-panel="progress"></button>
+  </section>
+  <section class="mine" aria-label="あなたの手札">
+    <div class="mine__guide"><p id="guide" aria-live="polite"></p><button type="button" class="btn btn--small" id="hint">おすすめ</button></div>
+    <div class="mine__hand" id="hand0"></div>
+  </section>
+  <aside class="note" aria-label="役の進み具合"><h2>役の進み具合</h2><div id="noteBody"></div></aside>
+  <div class="board" id="board"></div>
+  <div class="call" id="call" aria-hidden="true"></div>
+</main>
+
+<dialog class="sheet" id="sheet" aria-labelledby="sheetTitle"><div class="sheet__body" id="sheetBody"></div></dialog>
+<dialog class="sheet sheet--ask" id="ask" aria-labelledby="askTitle"><div class="sheet__body" id="askBody"></div></dialog>
+<p class="sr" id="live" aria-live="polite"></p>
+<script>
+(() => {
+  'use strict';
+
+  const { ART, K } = (() => {
+  /* ========== 絵札（48枚すべてSVGをコードで描く） ========== */
+  // 絵の具
+  const K = {
+    sumi: '#1f1b18', kinari: '#f5ecd7', shiro: '#fffaf0', shu: '#c8322b', enji: '#8f1f22',
+    yamabuki: '#e9b02f', daidai: '#dc7a2c', matsuba: '#2e5a44', wakaba: '#7d9a4a', fuji: '#6b4c96',
+    usufuji: '#a48cc6', gunjo: '#2f5597', sakura: '#ec9fa6', tsuchi: '#7c4a2d', nezu: '#8d867c', sora: '#a9bccd'
+  };
+
+  // 図形の部品
+  const n1 = (v) => Math.round(v * 10) / 10;
+  const P = (d, fill, extra = '') => `<path d="${d}" fill="${fill}" ${extra}/>`;
+  const L = (d, color, w, extra = '') => `<path d="${d}" fill="none" stroke="${color}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" ${extra}/>`;
+  const C = (x, y, r, fill, extra = '') => `<circle cx="${x}" cy="${y}" r="${r}" fill="${fill}" ${extra}/>`;
+  const E = (x, y, rx, ry, fill, deg = 0, extra = '') => `<ellipse cx="${x}" cy="${y}" rx="${rx}" ry="${ry}" fill="${fill}" transform="rotate(${deg} ${x} ${y})" ${extra}/>`;
+  const at = (x, y, s, deg, body) => `<g transform="translate(${n1(x)} ${n1(y)}) rotate(${n1(deg)}) scale(${s})">${body}</g>`;
+  const flip = (body) => `<g transform="translate(100 0) scale(-1 1)">${body}</g>`;
+  const ring = (count, body, from = 0) => Array.from({ length: count }, (_, i) =>
+    `<g transform="rotate(${n1(from + i * 360 / count)})">${typeof body === 'function' ? body(i) : body}</g>`).join('');
+  const line = (color, w) => `stroke="${color}" stroke-width="${w}" stroke-linejoin="round"`;
+
+  // 曲線 [x0,y0,x1,y1,x2,y2,x3,y3] の上に、向きをそろえて並べる
+  function along(c, count, body, from = 0, to = 1) {
+    let out = '';
+    for (let i = 0; i < count; i++) {
+      const t = from + (to - from) * (count === 1 ? 0 : i / (count - 1));
+      const u = 1 - t;
+      const x = u * u * u * c[0] + 3 * u * u * t * c[2] + 3 * u * t * t * c[4] + t * t * t * c[6];
+      const y = u * u * u * c[1] + 3 * u * u * t * c[3] + 3 * u * t * t * c[5] + t * t * t * c[7];
+      const dx = u * u * (c[2] - c[0]) + 2 * u * t * (c[4] - c[2]) + t * t * (c[6] - c[4]);
+      const dy = u * u * (c[3] - c[1]) + 2 * u * t * (c[5] - c[3]) + t * t * (c[7] - c[5]);
+      out += at(x, y, 1, Math.atan2(dy, dx) * 180 / Math.PI, body(i, t));
+    }
+    return out;
+  }
+  const curve = (c, color, w) => L(`M${c[0]} ${c[1]}C${c.slice(2).join(' ')}`, color, w);
+
+  // 短冊。text があれば縦に書く
+  function tanzaku(color, text = '', x = 50, deg = 7) {
+    const size = text.length > 4 ? 14.5 : 16;
+    const step = text.length > 4 ? 17.5 : 21;
+    const top = 80 - step * (text.length - 1) / 2 + size * 0.36;
+    const chars = [...text].map((ch, i) => `<text x="0" y="${n1(top - 80 + i * step)}" font-size="${size}">${ch}</text>`).join('');
+    return at(x, 80, 1, deg,
+      P('M-13 -57L13 -57C10 -20 16 20 13 57L-13 57C-10 20 -16 -20 -13 -57Z', K.sumi, 'opacity=".25" transform="translate(2 2.5)"') +
+      P('M-13 -57L13 -57C10 -20 16 20 13 57L-13 57C-10 20 -16 -20 -13 -57Z', color, line(K.sumi, 1.6)) +
+      L('M-10 -53H10M-10 53H10', K.yamabuki, 1.4) +
+      `<g fill="${K.sumi}" text-anchor="middle" font-weight="700" font-family="'Hiragino Mincho ProN','Yu Mincho','Noto Serif JP',serif">${chars}</g>`);
+  }
+  // 光札だけに入れる金の霞
+  const kasumi = (x, y, w, flipX = 1) => at(x, y, 1, 0,
+    `<g transform="scale(${flipX} 1)">` + P(`M0 0H${w}a4 4 0 0 1 0 8H${n1(w * 0.72)}a3.4 3.4 0 0 0 0 6.8H${n1(w * 0.86)}a3.6 3.6 0 0 1 0 7.2H0Z`, K.yamabuki) + '</g>');
+
+  /* 一月 松 */
+  function matsu(x, y, s = 1, deg = 0) {
+    let d = 'M-5 2';
+    for (let i = 0; i <= 26; i++) {
+      const a = Math.PI * (1 - i / 26);
+      const r = i % 2 ? 16.5 : 21;
+      d += `L${n1(Math.cos(a) * r)} ${n1(-Math.sin(a) * r * 0.9)}`;
+    }
+    const needles = [-66, -44, -22, 0, 22, 44, 66].map((a) => `<g transform="rotate(${a})">${L('M0 -4V-14.5', K.wakaba, 1.3)}</g>`).join('');
+    return at(x, y, s, deg, P(d + 'L5 2Z', K.matsuba, line(K.kinari, 1)) + needles + E(0, 0.5, 5.4, 2.8, K.tsuchi));
+  }
+  const matsuMiki = P('M10 156C16 130 32 116 35 94C38 78 28 66 38 44L46 40C42 60 50 76 48 96C46 118 34 132 32 156Z', K.tsuchi, line(K.sumi, 1.4)) +
+    L('M42 78C54 74 60 66 66 62M44 104C58 106 66 110 74 118M24 138C32 134 34 128 38 122M38 88C42 90 44 90 46 88', K.sumi, 2.2);
+  const matsuKasu = matsuMiki + matsu(38, 44, 1.15, -4) + matsu(70, 64, 1.05, 8) + matsu(22, 84, 1, -12) + matsu(60, 96, 1.05, 4) + matsu(76, 128, 1.1, 10) + matsu(40, 136, 1.15, -6);
+  function tsuru() {
+    return L('M57 106L54 139M64 106L66 137', K.sumi, 2.4) + L('M54 139L46 141M54 139L60 142M66 137L59 139M66 137L73 140', K.sumi, 1.8) +
+      // 尾（黒い風切羽）
+      P('M70 88C84 88 92 98 94 114C88 108 85 107 82 108C84 112 84 116 83 121C78 113 73 109 66 107Z', K.sumi) +
+      // 胴と翼
+      P('M40 84C46 74 62 74 72 84C80 91 80 101 70 107C58 113 44 108 40 98C38 93 38 88 40 84Z', K.shiro, line(K.sumi, 1.6)) +
+      L('M50 90C58 86 66 88 72 94M48 97C56 94 64 96 69 101', K.nezu, 1.3) +
+      // 首
+      L('M45 91C33 82 35 72 41 64C45 58 44 51 41 47', K.sumi, 9.4) + L('M45 91C33 82 35 72 41 64C45 58 44 51 41 47', K.shiro, 6.4) +
+      L('M39 82C35 76 38 69 42 63C45 58 45 54 43 50', K.sumi, 3.6) +
+      // 頭とくちばし
+      P('M37 45L17 51L38 50Z', K.yamabuki, line(K.sumi, 1.1)) +
+      C(41, 46, 5.6, K.shiro, line(K.sumi, 1.4)) + P('M36.6 43.4C38 38.6 45 38.6 46.4 43C43 41.8 39.6 42 36.6 43.4Z', K.shu, line(K.sumi, 0.8)) + C(39.4, 46.2, 1.2, K.sumi);
+  }
+  const m01 = [
+    kasumi(5, 10, 34) + C(56, 50, 32, K.shu) + matsu(82, 40, 1, 14) + matsu(92, 58, 0.9, 20) + tsuru() + matsu(20, 150, 1.15, -6) + matsu(82, 154, 1.2, 6) + matsu(50, 160, 1.1, 0),
+    matsu(26, 40, 1.1, -8) + matsu(78, 56, 1.05, 10) + matsu(20, 100, 1, -12) + tanzaku(K.shu, 'あかよろし') + matsu(80, 120, 1.1, 8) + matsu(34, 148, 1.2, -4),
+    matsuKasu,
+    flip(matsuMiki) + matsu(64, 42, 1.1, 4) + matsu(28, 58, 1.1, -10) + matsu(78, 84, 1, 12) + matsu(34, 102, 1.1, -4) + matsu(20, 136, 1, -10) + matsu(62, 140, 1.2, 6)
+  ];
+
+  /* 二月 梅 */
+  const ume = (x, y, s = 1, deg = 0, color = K.shu) => at(x, y, s, deg,
+    ring(5, C(0, -7.2, 6, color, line(K.kinari, 1.1))) + C(0, 0, 4.6, color) +
+    ring(10, (i) => L(`M0 -2V${i % 2 ? -5.4 : -7}`, K.yamabuki, 0.9) + C(0, i % 2 ? -5.8 : -7.4, 1.05, K.yamabuki)) + C(0, 0, 2, K.yamabuki));
+  const tsubomi = (x, y, deg = 0, color = K.shu) => at(x, y, 1, deg, C(0, -4, 4.4, color, line(K.kinari, 0.8)) + P('M-3.4 -1.6C-2 1.6 2 1.6 3.4 -1.6L0 -3.4Z', K.sumi));
+  const edaMiter = (d, w) => `<path d="${d}" fill="none" stroke="${K.sumi}" stroke-width="${w}" stroke-linejoin="miter" stroke-linecap="square"/>`;
+  const umeEda = edaMiter('M8 158L22 120L15 96L36 68L31 44L50 18', 6.4) + edaMiter('M22 120L52 106L66 78', 3.8) + edaMiter('M36 68L64 56L84 62', 3.4) + edaMiter('M31 44L14 28', 2.8) + edaMiter('M52 106L82 118L90 136', 3);
+  function uguisu(x, y, s = 1) {
+    return at(x, y, s, 0,
+      L('M2 11L0 18M9 11L9 18', K.sumi, 1.8) + P('M20 3L42 11L40 17L18 12Z', '#5d6a2c', line(K.sumi, 1)) +
+      P('M-20 -8C-18 -19 -4 -21 3 -14C12 -10 22 -2 28 9C20 13 8 15 -2 12C-14 9 -20 2 -20 -8Z', '#8d9a3f', line(K.sumi, 1.3)) +
+      P('M-18 -3C-16 6 -8 11 2 12C8 13 14 12 18 11C6 8 -6 2 -18 -3Z', K.kinari) +
+      P('M-3 -6C8 -8 18 0 26 9C16 11 5 8 -3 2Z', '#5d6a2c') + L('M4 0C10 0 16 4 20 8M3 -3C10 -3 16 0 21 4', '#aeb963', 1.1) +
+      P('M-19 -10.6L-26 -8L-19 -7Z', K.yamabuki, line(K.sumi, 0.9)) + L('M-18 -13.5C-14 -16.5 -9 -16 -4 -13.5', '#e9e6b4', 1.6) + C(-13, -10.5, 2, K.sumi) + C(-13.6, -11.1, 0.7, K.shiro));
+  }
+  const m02 = [
+    edaMiter('M96 150L70 122L78 100L48 88L10 96', 6) + edaMiter('M48 88L36 58L46 30', 4) + edaMiter('M36 58L14 44', 3) + edaMiter('M78 100L92 72', 3.4) + edaMiter('M70 122L40 132', 3) +
+      ume(48, 28, 1.25, 10) + ume(16, 42, 1.05, 30) + ume(82, 60, 1.2, 0) + ume(36, 134, 1.2, 20) + ume(74, 138, 1.05, 50) + tsubomi(12, 96, -90) + uguisu(48, 72, 1.12),
+    umeEda + ume(24, 34, 1.2, 0) + ume(80, 52, 1.1, 20) + tanzaku(K.shu, 'あかよろし') + ume(20, 122, 1.25, 10) + ume(82, 128, 1.2, 40),
+    umeEda + ume(54, 24, 1.3, 12) + ume(82, 58, 1.1, 0) + ume(30, 72, 1.25, 30) + ume(66, 88, 1.3, 50) + ume(24, 124, 1.15, 10) + ume(80, 128, 1.1, 24) + tsubomi(13, 27, -40),
+    flip(umeEda) + ume(44, 28, 1.25, 40) + ume(18, 62, 1.25, 10) + ume(66, 64, 1.1, 0) + ume(34, 96, 1.2, 24) + ume(74, 112, 1.3, 12) + ume(18, 134, 1.15, 50) + tsubomi(86, 26, 40)
+  ];
+
+  /* 三月 桜 */
+  const HANABIRA = 'M0 1C-8 -4 -8 -13 -3 -16.5L0 -13.6L3 -16.5C8 -13 8 -4 0 1Z';
+  const sakura = (x, y, s = 1, deg = 0, color = K.sakura) => at(x, y, s, deg,
+    ring(5, P(HANABIRA, color, line(K.shiro, 1))) + ring(5, L('M0 -1V-6.5', K.shu, 0.9) + C(0, -7, 1.1, K.shu), 36) + C(0, 0, 1.9, K.enji));
+  const chiru = (x, y, deg) => at(x, y, 0.55, deg, P(HANABIRA, K.sakura));
+  const sakuraEda = L('M96 150C84 120 70 104 56 78C48 62 30 50 6 46', K.tsuchi, 5) + L('M66 96C46 98 30 104 16 118M56 78C62 58 74 44 90 34', K.tsuchi, 3);
+  const maku = (() => {
+    const edge = 'M4 84Q19 98 34 85Q50 101 66 85Q81 98 96 84';
+    const stripes = [4, 34, 64].map((x) => `<rect x="${x + 15}" y="70" width="15" height="90" fill="${K.shu}"/>`).join('');
+    return `<clipPath id="maku-clip"><path d="${edge}V160H4Z"/></clipPath>` +
+      `<g clip-path="url(#maku-clip)"><rect x="4" y="70" width="92" height="90" fill="${K.shiro}"/>${stripes}<rect x="4" y="112" width="92" height="21" fill="${K.fuji}"/>` +
+      [19, 50, 81].map((x) => at(x, 122.5, 0.5, 0, ring(5, P(HANABIRA, K.kinari)))).join('') + '</g>' +
+      L(edge, K.sumi, 3) + L('M4 84L10 62M34 85L30 60M66 85L70 60M96 84L90 62', K.sumi, 1.8) + [34, 66].map((x) => C(x, 85, 3.4, K.yamabuki, line(K.sumi, 1.1))).join('');
+  })();
+  const m03 = [
+    L('M4 70C30 60 60 58 96 66', K.tsuchi, 4) + sakura(20, 24, 1.05, 10) + sakura(50, 20, 1.15, 40) + sakura(80, 24, 1.05, 0) + sakura(34, 46, 1.1, 0) + sakura(66, 46, 1.15, 20) + sakura(12, 58, 0.95, 30) + sakura(88, 54, 0.95, 50) + maku + kasumi(5, 8, 30) + chiru(42, 108, 30) + chiru(74, 146, 110),
+    sakuraEda + sakura(24, 34, 1.1, 0) + sakura(80, 40, 1.1, 20) + sakura(18, 74, 0.95, 40) + tanzaku(K.shu, 'みよしの') + sakura(80, 104, 1.05, 10) + sakura(22, 124, 1.1, 30) + sakura(78, 140, 0.95, 50),
+    sakuraEda + sakura(30, 34, 1.15, 0) + sakura(62, 26, 1.1, 30) + sakura(84, 50, 1.05, 10) + sakura(50, 62, 1.2, 48) + sakura(20, 72, 1.05, 20) + sakura(74, 88, 1.15, 0) + sakura(40, 100, 1.05, 34) + sakura(18, 124, 1, 10) + chiru(52, 138, 20) + chiru(34, 146, 80) + chiru(70, 126, 140),
+    flip(sakuraEda) + sakura(70, 36, 1.2, 10) + sakura(36, 28, 1.1, 44) + sakura(14, 52, 1, 0) + sakura(52, 66, 1.15, 20) + sakura(82, 78, 1.1, 50) + sakura(26, 92, 1.15, 12) + sakura(62, 106, 1, 0) + sakura(84, 128, 1, 30) + chiru(46, 134, 70) + chiru(28, 142, 10) + chiru(64, 148, 120)
+  ];
+
+  /* 四月 藤 */
+  const FUJI_ROWS = [2, 3, 3, 3, 2, 2, 2, 1, 1];
+  function fujiFusa(x, y, s = 1, rows = 9) {
+    let out = L(`M0 -8V${rows * 7}`, K.matsuba, 1.4);
+    FUJI_ROWS.slice(FUJI_ROWS.length - rows).forEach((count, j) => {
+      for (let k = 0; k < count; k++) {
+        out += E((k - (count - 1) / 2) * 7.2 + (j % 2 ? 1 : -1), j * 7.2, 4.5, 3.9, (j + k) % 2 ? K.usufuji : K.fuji, j % 2 ? 14 : -14, line(K.kinari, 0.7));
+      }
+    });
+    return at(x, y, s, 0, out);
+  }
+  const fujiHa = (x, y, deg, s = 1) => at(x, y, s, deg, L('M0 0H30', K.matsuba, 1.4) + [6, 14, 22].map((p) => E(p, -5, 3, 5.6, K.matsuba, 24) + E(p, 5, 3, 5.6, K.matsuba, 156)).join('') + E(32, 0, 5.4, 3, K.matsuba));
+  const fujiTsuru = L('M4 22C28 8 58 28 96 12', K.tsuchi, 3.6);
+  function hototogisu(x, y, s = 1) {
+    return at(x, y, s, 0,
+      P('M-2 -5C0 -20 10 -32 26 -37C25 -24 19 -11 10 -2Z', '#55525e', line(K.sumi, 1.2)) + L('M5 -10C9 -20 15 -27 22 -32M9 -6C13 -14 18 -20 23 -25', K.nezu, 1.1) +
+      P('M28 5L50 6L48 11L52 15L46 17L24 12Z', K.sumi) + C(45, 9, 1.4, K.shiro) + C(43, 14, 1.4, K.shiro) +
+      P('M-30 -3C-24 -13 -10 -12 4 -6C16 -1 26 3 34 10C24 15 10 15 -2 12C-15 9 -26 5 -30 -3Z', '#55525e', line(K.sumi, 1.3)) +
+      P('M-20 5C-10 7 6 7 28 10.5C16 14.5 2 14 -6 12C-12 10.5 -17 8 -20 5Z', K.shiro) + L('M-7 7.5L-8 10.5M0 8L-1 12M7 8.6L6 12.8M14 9.4L13 12.8', K.nezu, 1) +
+      P('M2 -4C14 -13 30 -19 44 -16C36 -5 22 5 9 5Z', K.sumi) + L('M12 -3C20 -8 28 -12 37 -13M13 1C21 -2 28 -6 34 -9', K.nezu, 1.1) +
+      P('M-29 -6L-39 -3L-28 -1Z', K.yamabuki, line(K.sumi, 0.9)) + C(-20, -5, 2.6, K.yamabuki) + C(-20, -5, 1.4, K.sumi));
+  }
+  const m04 = [
+    P('M66 42A25 25 0 1 0 84 86A21 21 0 1 1 66 42Z', K.yamabuki) + fujiTsuru + fujiHa(30, 18, 150) + fujiHa(60, 20, 20) + fujiFusa(18, 34, 1.05, 9) + fujiFusa(84, 100, 0.9, 6) + fujiFusa(46, 28, 0.9, 5) + fujiFusa(84, 28, 0.85, 5) + hototogisu(48, 112, 1.02),
+    fujiTsuru + fujiHa(34, 18, 160) + fujiHa(62, 20, 14) + fujiFusa(22, 36, 1.15, 9) + fujiFusa(80, 32, 1.15, 8) + tanzaku(K.shu) + fujiFusa(82, 108, 0.95, 5) + fujiHa(16, 128, 60, 0.9),
+    fujiTsuru + fujiHa(28, 20, 165) + fujiHa(52, 20, 60) + fujiHa(70, 18, 8) + fujiFusa(22, 38, 1.2, 9) + fujiFusa(52, 32, 1.35, 9) + fujiFusa(82, 36, 1.15, 8),
+    flip(fujiTsuru + fujiHa(30, 18, 150) + fujiHa(64, 20, 20)) + fujiFusa(18, 32, 1.1, 7) + fujiFusa(42, 44, 1.3, 9) + fujiFusa(66, 30, 1.2, 8) + fujiFusa(86, 46, 1.05, 9)
+  ];
+
+  /* 五月 菖蒲 */
+  const AYAME = '#3f56a6';
+  const AYAME_USU = '#8c9fd6';
+  const ayameHa = (x, topX, topY, w, color = K.matsuba) =>
+    P(`M${x - w} 160Q${x - w} ${(160 + topY) / 2} ${topX} ${topY}Q${x + w * 1.2} ${(160 + topY) / 2 + 8} ${x + w} 160Z`, color, line(K.kinari, 0.8));
+  const ayame = (x, y, s = 1, deg = 0) => at(x, y, s, deg,
+    P('M-1 3C-11 -3 -13 -17 -6 -25C0 -19 2 -8 -1 3Z', AYAME_USU, line(K.kinari, 1.1)) + P('M1 3C11 -3 13 -17 6 -25C0 -19 -2 -8 1 3Z', AYAME_USU, line(K.kinari, 1.1)) +
+    P('M0 4C-6 -6 -5 -21 0 -29C5 -21 6 -6 0 4Z', AYAME, line(K.kinari, 1.1)) +
+    P('M-1 0C-8 -8 -22 -7 -25 5C-26 15 -20 21 -14 16C-9 12 -6 6 -1 5Z', AYAME, line(K.kinari, 1.1)) + P('M1 0C8 -8 22 -7 25 5C26 15 20 21 14 16C9 12 6 6 1 5Z', AYAME, line(K.kinari, 1.1)) +
+    P('M0 -2C-10 5 -13 19 -5 27Q0 30 5 27C13 19 10 5 0 -2Z', AYAME, line(K.kinari, 1.1)) +
+    L('M0 5V15', K.yamabuki, 3) + L('M-7 2C-12 1 -16 3 -18 7M7 2C12 1 16 3 18 7', K.yamabuki, 2.2));
+  const ayameKuki = (x, y, x2) => L(`M${x} ${y}Q${x} ${(y + 160) / 2} ${x2} 160`, K.matsuba, 3.2);
+  const ayameTsubomi = (x, y, deg = 0) => at(x, y, 1, deg, P('M0 8C-6 2 -5 -10 0 -18C5 -10 6 2 0 8Z', AYAME, line(K.kinari, 1)) + P('M-4 10C-5 4 -3 0 0 -2C3 0 5 4 4 10Z', K.matsuba));
+  const mizu = `<rect x="0" y="116" width="100" height="44" fill="${K.sora}"/>` + L('M4 150Q14 144 24 150T44 150T64 150T84 150T104 150M10 134Q20 128 30 134T50 134', K.shiro, 1.8);
+  const ita = (d, grain) => P(d, '#cf9450', line(K.sumi, 1.6)) + L(grain, K.tsuchi, 1.1);
+  const yatsuhashi = L('M12 100V120M54 92V112M46 108V128M88 116V138M16 134V152M58 124V146', K.sumi, 3.4) +
+    ita('M0 92L58 80L63 91L0 105Z', 'M2 98L58 86') + ita('M38 93L100 106V119L35 105Z', 'M38 99L98 112') + ita('M0 127L66 112L71 124L0 141Z', 'M2 134L67 118');
+  const m05 = [
+    ayameHa(14, 8, 34, 5) + ayameHa(48, 52, 40, 5, K.wakaba) + ayameHa(88, 94, 30, 5) + ayameKuki(30, 50, 30) + ayameKuki(72, 60, 72) + ayameHa(38, 44, 62, 4) + mizu + yatsuhashi + ayame(30, 42, 1.08, -4) + ayame(72, 52, 1.08, 5) + ayameHa(84, 78, 112, 5) + ayameHa(92, 98, 104, 5, K.wakaba),
+    ayameHa(16, 10, 46, 6) + ayameHa(30, 28, 70, 5, K.wakaba) + ayameHa(84, 92, 40, 6) + ayameKuki(22, 60, 24) + ayameKuki(80, 100, 78) + tanzaku(K.shu) + ayame(23, 48, 1.05, -8) + ayame(79, 98, 1.05, 6) + ayameHa(66, 62, 118, 5) + ayameHa(92, 96, 112, 5, K.wakaba),
+    ayameHa(12, 6, 50, 6) + ayameHa(50, 56, 30, 6, K.wakaba) + ayameHa(88, 94, 44, 6) + ayameKuki(34, 60, 36) + ayameKuki(68, 98, 66) + ayameHa(26, 18, 84, 6) + ayame(36, 48, 1.25, -5) + ayame(68, 92, 1.15, 6) + ayameHa(46, 48, 104, 6, K.wakaba) + ayameHa(84, 90, 108, 6),
+    ayameHa(14, 10, 40, 6) + ayameHa(46, 40, 26, 6, K.wakaba) + ayameHa(86, 92, 60, 6) + ayameKuki(66, 60, 64) + ayameKuki(32, 104, 34) + ayame(65, 46, 1.25, 4) + ayameKuki(90, 100, 86) + ayameTsubomi(90, 94, 6) + ayame(31, 98, 1.15, -6) + ayameHa(54, 56, 104, 6) + ayameHa(74, 80, 114, 6, K.wakaba) + ayameHa(14, 8, 122, 6)
+  ];
+
+  /* 六月 牡丹 */
+  const BOTAN = 'M0 2C-11 -3 -13 -17 -7 -23C-5 -21 -3 -21 -1.5 -23.5C0 -22 1 -22 2 -23.5C4 -21 6 -21 7.5 -22.5C13 -16 11 -3 0 2Z';
+  const botan = (x, y, s = 1, deg = 0) => at(x, y, s, deg,
+    ring(8, P(BOTAN, K.shu, line(K.kinari, 1))) + ring(7, `<g transform="scale(.74)">${P(BOTAN, '#dc5a50', line(K.kinari, 1.3))}</g>`, 20) + ring(5, `<g transform="scale(.48)">${P(BOTAN, K.shu, line(K.kinari, 1.9))}</g>`) +
+    ring(9, L('M0 0V-6', K.yamabuki, 1.2) + C(0, -6.6, 1.5, K.yamabuki)) + C(0, 0, 2.6, K.yamabuki));
+  const botanHa = (x, y, s = 1, deg = 0) => at(x, y, s, deg,
+    P('M0 0C-5 -5 -14 -4 -17 -13C-11 -13 -8 -15 -7 -24C-3 -22 -1 -25 0 -30C1 -25 3 -22 7 -24C8 -15 11 -13 17 -13C14 -4 5 -5 0 0Z', K.matsuba, line(K.kinari, 1)) + L('M0 -2V-22M0 -8L-9 -12M0 -8L9 -12', K.wakaba, 1.2));
+  const cho = (x, y, s, deg, c1, c2) => at(x, y, s, deg,
+    P('M0 -2C-4 -16 -18 -24 -25 -18C-29 -12 -22 -1 -1 2Z', c1, line(K.sumi, 1.6)) + P('M0 -2C4 -16 18 -24 25 -18C29 -12 22 -1 1 2Z', c1, line(K.sumi, 1.6)) +
+    P('M-1 1C-12 0 -20 6 -18 14C-14 21 -4 14 0 5Z', c2, line(K.sumi, 1.6)) + P('M1 1C12 0 20 6 18 14C14 21 4 14 0 5Z', c2, line(K.sumi, 1.6)) +
+    [-1, 1].map((k) => C(17 * k, -14, 3.1, c2, line(K.sumi, 0.8)) + C(11 * k, 9, 2.2, c1) + L(`M${5 * k} -6L${13 * k} -9`, K.sumi, 1)).join('') +
+    E(0, 1, 2, 8.4, K.sumi) + L('M-.6 -6C-3 -12 -6 -14 -8 -15.5M.6 -6C3 -12 6 -14 8 -15.5', K.sumi, 1.1));
+  const m06 = [
+    botanHa(16, 128, 1, -60) + botanHa(84, 126, 1, 62) + botanHa(22, 158, 1.05, -30) + botanHa(80, 158, 1.05, 30) + botanHa(50, 100, 0.95, 0) + botan(50, 124, 1.35, 10) + cho(32, 38, 1.02, -20, K.yamabuki, K.fuji) + cho(70, 70, 0.9, 22, K.shiro, K.daidai),
+    botanHa(12, 66, 0.95, -70) + botanHa(44, 74, 0.9, 150) + botanHa(56, 98, 0.95, -50) + botanHa(88, 146, 0.9, 120) + tanzaku(K.gunjo) + botan(25, 42, 1.1, 0) + botan(76, 118, 1.15, 20) + botanHa(22, 150, 1.05, -24),
+    botanHa(14, 88, 1, -100) + botanHa(86, 90, 1, 100) + botanHa(50, 14, 0.85, 0) + L('M50 60C52 90 46 110 36 158', K.matsuba, 3.6) + botanHa(48, 128, 1.05, 70) + botanHa(38, 138, 1, -60) + botan(50, 58, 1.6, 8) + at(78, 142, 1, 24, P('M0 8C-11 6 -12 -8 0 -16C12 -8 11 6 0 8Z', K.shu, line(K.kinari, 1.1)) + L('M0 4V-10M-5 2C-6 -3 -4 -8 0 -11M5 2C6 -3 4 -8 0 -11', K.kinari, 1) + P('M-9 6C-6 12 6 12 9 6L0 2Z', K.matsuba)),
+    botanHa(74, 26, 1, 40) + botanHa(12, 92, 0.95, -110) + botanHa(88, 74, 0.95, 80) + botanHa(30, 132, 1, -40) + botanHa(86, 146, 1, 70) + botanHa(48, 156, 0.9, 10) + botan(38, 50, 1.3, 14) + botan(64, 112, 1.3, 0)
+  ];
+
+  /* 七月 萩 */
+  const HAGI = '#c2507e';
+  const hagiHana = (x, y, deg) => at(x, y, 1, deg, P('M0 0C-5 -2 -6 -9 -1 -10.5C4 -11 5 -3 0 0Z', HAGI, line(K.kinari, 0.7)) + P('M0 0C2 -4 7 -5 8 -1.5C8 2 3 2.5 0 0Z', '#e08aa8', line(K.kinari, 0.7)));
+  const hagi = (c, count = 7) => curve(c, K.tsuchi, 2) +
+    along(c, count, (i) => E(1, -5.6, 3.5, 5.4, i % 2 ? K.wakaba : K.matsuba, 28) + E(1, 5.6, 3.5, 5.4, i % 2 ? K.matsuba : K.wakaba, -28), 0.24, 0.9) +
+    along(c, 5, (i) => hagiHana(0, i % 2 ? -3 : 3, i % 2 ? -20 : 150), 0.52, 1);
+  const nohara = P('M0 160V140Q26 128 52 136T100 132V160Z', K.wakaba) + L('M10 146l-3 -8M12 146l1 -9M60 148l-3 -8M62 148l2 -9M86 144l-2 -8M88 144l3 -8', K.matsuba, 1.4);
+  const INO = '#5c3a28';
+  const inoshishi = (x, y, s = 1) => at(x, y, s, 0,
+    P('M24 8L34 23L40 21L32 3Z', INO, line(K.sumi, 1.3)) + P('M-2 14L0 28L7 28L6 13Z', '#432a1d', line(K.sumi, 1.3)) +
+    P('M-22 -9L-21 -17L-15 -15L-13 -23L-7 -20L-3 -28L2 -23L7 -29L11 -24L17 -27L20 -20L27 -20L28 -12L34 -10L30 0C10 -12 -8 -14 -22 -9Z', K.sumi) +
+    P('M-35 6C-36 1 -32 -3 -27 -4C-22 -12 -16 -17 -6 -19C8 -22 22 -20 29 -11C34 -5 34 5 30 11C28 15 24 17 20 17L-12 17C-19 17 -23 14 -27 12C-32 12 -35 10 -35 6Z', INO, line(K.sumi, 1.5)) +
+    P('M-16 12L-23 27L-16 28L-7 15Z', INO, line(K.sumi, 1.3)) + P('M12 14L16 28L23 28L24 12Z', INO, line(K.sumi, 1.3)) +
+    L('M-6 -10C4 -14 14 -12 21 -6M-5 -2C6 -6 16 -4 23 2M-2 6C6 3 14 4 20 8', '#93674a', 1.8) + L('M31 -3C37 -6 40 -1 37 3', K.sumi, 2) +
+    P('M-14 -11L-19 -23L-6 -16Z', '#432a1d', line(K.sumi, 1.3)) + E(-34.4, 5.4, 3.2, 5, '#c39a80', 0, line(K.sumi, 1.2)) + C(-35, 3.6, 0.8, K.sumi) + C(-35, 7, 0.8, K.sumi) +
+    P('M-27 10C-31 6 -31 1 -27 -2C-27.500 2 -26 6 -23 8Z', K.shiro, line(K.sumi, 1)) + C(-20, -4, 2.5, K.shiro) + C(-20.600, -4, 1.500, K.sumi));
+  const m07 = [
+    nohara + hagi([96, 150, 92, 100, 70, 40, 22, 26], 9) + hagi([97, 150, 98, 96, 92, 60, 64, 44], 6) + hagi([4, 150, 2, 110, 6, 70, 26, 56], 6) + inoshishi(49, 110, 1.12),
+    hagi([10, 158, 8, 110, 14, 50, 34, 22], 8) + hagi([12, 158, 14, 130, 20, 110, 36, 104], 4) + hagi([92, 158, 98, 100, 90, 60, 70, 40], 7) + tanzaku(K.shu) + hagi([90, 158, 86, 136, 82, 120, 68, 112], 4) + hagi([14, 158, 20, 146, 28, 138, 40, 138], 3),
+    hagi([48, 160, 44, 112, 34, 60, 12, 36], 8) + hagi([51, 160, 54, 104, 70, 56, 90, 40], 8) + hagi([50, 160, 48, 104, 50, 56, 52, 18], 8) + hagi([52, 160, 62, 128, 76, 112, 92, 104], 5) + hagi([48, 160, 40, 134, 26, 118, 10, 112], 5),
+    hagi([10, 160, 18, 100, 34, 36, 84, 24], 10) + hagi([12, 160, 26, 110, 44, 72, 90, 70], 8) + hagi([14, 160, 32, 128, 54, 108, 90, 116], 7) + hagi([9, 160, 6, 110, 8, 70, 20, 40], 6)
+  ];
+
+  /* 八月 芒 */
+  const KARE = '#b07f2c';
+  const kusa = (x, y, s = 1) => at(x, y, s, 0, L('M0 0C-1 -6 -5 -10 -9 -12M0 0C0 -7 0 -11 1 -15M0 0C1 -6 5 -10 9 -12', '#7d766b', 1.3));
+  const oka = P('M-2 162V120C22 88 78 84 102 108V162Z', K.sumi) + [[14, 130], [36, 118], [60, 112], [84, 118], [24, 148], [48, 138], [72, 136], [92, 142], [40, 158], [66, 156]].map((p) => kusa(p[0], p[1], 0.95)).join('');
+  const ho = (c, color, kuki = color) => curve(c, kuki, 1.6) + along(c, 10, (i) => L(`M0 0C4 -1 8 -3 ${11 - i * 0.4} ${-6 + i * 0.2}M0 0C4 1 8 3 ${11 - i * 0.4} ${6 - i * 0.2}`, color, 1.7), 0.52, 1);
+  const gan = (x, y, s = 1, deg = 0) => at(x, y, s, deg,
+    P('M0 -2C8 -9 20 -12 32 -10C24 -1 13 5 3 4Z', '#4b4650', line(K.sumi, 1)) + P('M-21 0C-16 -5 -8 -6 0 -5C9 -5 16 -2 23 3C13 6 2 7 -7 5C-12 4 -16 3 -21 0Z', K.sumi) +
+    P('M-14 2C-6 4 4 5 14 3C6 8 -6 8 -14 2Z', K.kinari) + L('M-18 -1L-28 -4', K.sumi, 4.2) + C(-29.5, -4.4, 3, K.sumi) + P('M-32 -5.4L-38 -3.4L-32 -2.400Z', K.yamabuki) +
+    P('M-6 -3C-3 -15 6 -25 18 -29C18 -17 13 -7 6 -1Z', K.sumi) + L('M2 -9C6 -15 10 -20 14 -23M12 -1C18 -4 23 -6 27 -7', K.nezu, 1.1));
+  const m08 = [
+    `<rect width="100" height="160" fill="${K.shu}"/>` + kasumi(5, 12, 30) + C(56, 60, 33, K.kinari) + C(56, 60, 33, 'none', line(K.yamabuki, 2)) + oka + ho([10, 150, 12, 116, 14, 90, 30, 74], K.kinari) + ho([92, 150, 94, 120, 90, 96, 76, 84], K.kinari) + ho([20, 156, 26, 130, 34, 112, 50, 104], K.kinari),
+    `<rect width="100" height="160" fill="${K.sora}"/>` + P('M0 78H46a5 5 0 0 1 0 10H0ZM100 30H58a5 5 0 0 0 0 10H100Z', K.kinari, 'opacity=".8"') + gan(62, 32, 0.92, 8) + gan(43, 56, 1, 4) + gan(70, 80, 0.92, 10) + oka,
+    ho([16, 140, 14, 100, 16, 56, 38, 34], KARE) + ho([30, 140, 34, 100, 44, 70, 66, 56], KARE) + ho([84, 130, 88, 96, 86, 60, 66, 26], KARE) + ho([64, 130, 72, 104, 80, 84, 94, 74], KARE) + oka,
+    flip(ho([20, 140, 20, 100, 26, 50, 58, 28], KARE) + ho([12, 140, 8, 104, 8, 70, 22, 46], KARE) + ho([40, 130, 46, 100, 58, 76, 82, 68], KARE) + ho([72, 130, 78, 112, 84, 100, 94, 94], KARE) + oka)
+  ];
+
+  /* 九月 菊 */
+  const KIKU = 'M0 -5C-3.8 -9 -3.8 -19 0 -21.5C3.8 -19 3.8 -9 0 -5Z';
+  const kiku = (x, y, s = 1, color = K.shu, inner = '#dc5a50', deg = 0) => at(x, y, s, deg,
+    ring(16, P(KIKU, color, line(K.kinari, 1))) + ring(12, `<g transform="scale(.68)">${P(KIKU, inner, line(K.kinari, 1.4))}</g>`, 11) +
+    ring(8, `<g transform="scale(.4)">${P(KIKU, color, line(K.kinari, 2))}</g>`) + C(0, 0, 3, color === K.shu ? K.yamabuki : K.daidai));
+  const kikuHa = (x, y, s = 1, deg = 0) => at(x, y, s, deg,
+    P('M0 3C-4 -2 -12 2 -14 -4C-18 -8 -13 -13 -10 -12C-14 -19 -8 -23 -4 -20C-3 -26 3 -26 4 -20C8 -23 14 -19 10 -12C13 -13 18 -8 14 -4C12 2 4 -2 0 3Z', K.matsuba, line(K.kinari, 1)) + L('M0 0V-18M0 -5L-9 -7M0 -5L9 -7M0 -11L-6 -15M0 -11L6 -15', K.wakaba, 1.2));
+  const KI = '#f0c65a';
+  const sakazuki = P('M15 104C17 128 34 138 50 138C66 138 83 128 85 104Z', K.enji, line(K.sumi, 1.8)) + P('M36 136L38 147H62L64 136Z', K.enji, line(K.sumi, 1.8)) +
+    E(50, 101, 36, 27, K.yamabuki, 0, line(K.sumi, 1.8)) + E(50, 101, 32.5, 23.5, K.shu) +
+    `<text x="50" y="112.500" font-size="31" text-anchor="middle" font-weight="700" fill="${K.yamabuki}" font-family="'Hiragino Mincho ProN','Yu Mincho','Noto Serif JP',serif">寿</text>`;
+  const m09 = [
+    kikuHa(12, 72, 1, -60) + kikuHa(90, 66, 1, 70) + kikuHa(50, 74, 0.95, 180) + kiku(30, 38, 1.2, K.yamabuki, KI) + kiku(74, 44, 1.15) + sakazuki + kikuHa(12, 154, 1, -30) + kikuHa(90, 154, 1, 24),
+    kikuHa(12, 74, 1, -150) + kikuHa(42, 66, 0.95, 130) + kikuHa(88, 82, 0.95, 20) + kikuHa(58, 134, 1, -100) + tanzaku(K.gunjo) + kiku(25, 42, 1.12) + kiku(77, 114, 1.15, K.yamabuki, KI) + kikuHa(20, 146, 1.05, -20),
+    L('M42 50C46 90 44 120 38 160M66 110C66 130 62 146 58 160', K.matsuba, 3.4) + kikuHa(14, 88, 1, -80) + kikuHa(76, 62, 1, 50) + kikuHa(30, 124, 1, -70) + kikuHa(88, 142, 1, 60) + kiku(42, 44, 1.45) + kiku(66, 106, 1.3, K.yamabuki, KI, 8),
+    L('M62 50C58 90 60 120 66 160M32 100C36 130 42 146 46 160', K.matsuba, 3.4) + kikuHa(24, 58, 1, -50) + kikuHa(88, 92, 1, 90) + kikuHa(76, 128, 1, 50) + kikuHa(16, 140, 1, -50) + kiku(62, 44, 1.4, K.yamabuki, KI) + kiku(33, 100, 1.3, K.shu, '#dc5a50', 8)
+  ];
+
+  /* 十月 紅葉 */
+  const momijiPath = (() => {
+    const pt = (deg, r) => `${n1(Math.sin(deg * Math.PI / 180) * r)} ${n1(-Math.cos(deg * Math.PI / 180) * r)}`;
+    const tips = [[-126, 10], [-86, 16], [-43, 20], [0, 23], [43, 20], [86, 16], [126, 10]];
+    return 'M0 5' + tips.map(([a, r], i) => `L${pt(a - 13, r * 0.6)}L${pt(a - 8, r * 0.66)}L${pt(a, r)}L${pt(a + 8, r * 0.66)}L${pt(a + 13, r * 0.6)}` + (i < 6 ? `L${pt((a + tips[i + 1][0]) / 2, 6.4)}` : '')).join('') + 'Z';
+  })();
+  const momijiSuji = [-86, -43, 0, 43, 86].map((a) => `<g transform="rotate(${a})">${L(`M0 0V${a ? -12 : -16}`, K.kinari, 0.9)}</g>`).join('');
+  const momiji = (x, y, s, deg, color) => at(x, y, s, deg, L('M0 2Q2 10 -2 17', K.tsuchi, 1.8) + P(momijiPath, color, line(K.kinari, 0.9)) + momijiSuji);
+  const momijiEda = L('M100 18C74 22 44 26 22 52M60 26C50 40 48 52 52 66M78 21C80 40 84 52 92 62', K.tsuchi, 3);
+  const SHIKA = '#bd7a3f';
+  const shika = (x, y, s = 1) => at(x, y, s, 0,
+    P('M-12 8L-15 38L-9 38L-4 10Z', '#8f5628', line(K.sumi, 1.2)) + P('M12 8L10 22L13 38L19 38L17 22L22 9Z', '#8f5628', line(K.sumi, 1.2)) +
+    P('M28 -9C35 -12 39 -5 35 2C32 1 30 -1 28 -3Z', K.shiro, line(K.sumi, 1.2)) +
+    P('M-27 2C-33 -12 -31 -24 -25 -34L-13 -31C-15 -22 -14 -14 -9 -9Z', SHIKA, line(K.sumi, 1.4)) +
+    P('M-27 -6C-25 -15 -14 -14 -4 -12C8 -10 16 -15 25 -11C32 -7 32 4 28 9C24 13 14 11 4 12C-8 14 -18 14 -24 8C-28 4 -28 -1 -27 -6Z', SHIKA, line(K.sumi, 1.4)) +
+    P('M-25.500 -3C-27 -12 -27 -20 -24 -28L-15 -28C-18 -18 -17 -10 -12 -5Z', SHIKA) + P('M-22 9C-10 14 6 11 20 11C12 14 -14 17 -22 9Z', K.shiro) +
+    P('M-24 4L-27 38L-21 38L-14 11Z', SHIKA, line(K.sumi, 1.3)) + P('M20 6L26 20L23 38L29 38L32 20L30 2Z', SHIKA, line(K.sumi, 1.3)) +
+    [[-16, -7], [-7, -5], [2, -6], [11, -8], [20, -6], [-11, 1], [-1, 2], [8, 0], [17, 1]].map((p) => E(p[0], p[1], 2, 1.6, K.shiro)).join('') +
+    // 角と耳
+    L('M-21 -42C-26 -51 -26 -60 -21 -69M-25 -54L-34 -60M-24.500 -61L-16 -66M-14 -43C-11 -53 -6 -60 1 -64M-9.500 -54L-12 -64M-6 -58L4 -55', K.sumi, 2.6) +
+    P('M-24 -40C-32 -46 -38 -44 -40 -39C-35 -34 -28 -34 -23 -36Z', SHIKA, line(K.sumi, 1.3)) +
+    // そっぽを向いた顔
+    P('M-27 -32C-29 -41 -22 -46 -14 -44C-7 -43 0 -39 5 -34C6 -30 2 -28 -3 -28C-10 -27 -15 -26 -21 -27C-25 -28 -27 -30 -27 -32Z', SHIKA, line(K.sumi, 1.4)) +
+    P('M-6 -29C-2 -30 2 -31 5 -33C5 -30 2 -28 -3 -28Z', K.shiro) + E(4.4, -34, 2.2, 1.9, K.sumi) + C(-11, -37, 2.3, K.shiro) + C(-10.500, -37, 1.600, K.sumi) +
+    P('M-16 -43C-19 -50 -16 -54 -12 -55C-10 -51 -10 -46 -11 -42Z', SHIKA, line(K.sumi, 1.3)));
+  const m10 = [
+    nohara + L('M100 14C80 18 56 14 30 20M66 16C70 26 76 32 84 36', K.tsuchi, 3) + momiji(28, 26, 0.95, -60, K.shu) + momiji(56, 22, 0.95, 10, K.daidai) + momiji(82, 26, 1.1, 30, K.shu) + momiji(86, 54, 0.95, 60, K.yamabuki) + momiji(70, 48, 0.7, 0, K.enji) + shika(54, 106, 1.02) + momiji(14, 136, 0.7, -30, K.shu) + momiji(92, 146, 0.7, 40, K.daidai),
+    L('M0 22C24 24 60 20 100 30M0 120C20 112 40 116 60 108', K.tsuchi, 3) + momiji(22, 36, 1.15, -20, K.shu) + momiji(80, 44, 1.1, 30, K.daidai) + tanzaku(K.gunjo) + momiji(80, 104, 1.15, 10, K.shu) + momiji(22, 118, 1.15, -40, K.yamabuki) + momiji(78, 144, 0.9, 50, K.daidai) + momiji(18, 78, 0.8, 40, K.enji),
+    momijiEda + momiji(24, 52, 1.25, -40, K.shu) + momiji(54, 34, 1.1, 0, K.daidai) + momiji(84, 40, 1.2, 30, K.shu) + momiji(56, 76, 1.3, 14, K.yamabuki) + momiji(90, 78, 0.95, 50, K.enji) + momiji(26, 104, 1.15, -20, K.daidai) + momiji(70, 118, 1.3, 24, K.shu) + momiji(32, 142, 0.95, 60, K.enji),
+    flip(momijiEda) + momiji(76, 54, 1.25, 40, K.daidai) + momiji(46, 34, 1.15, -8, K.shu) + momiji(16, 40, 1.1, -34, K.yamabuki) + momiji(44, 80, 1.3, -20, K.shu) + momiji(14, 86, 0.95, -50, K.daidai) + momiji(78, 98, 1.15, 16, K.enji) + momiji(38, 126, 1.25, 6, K.daidai) + momiji(76, 138, 1.05, -40, K.shu)
+  ];
+
+  /* 十一月 柳 */
+  const HADA = '#f2d2ac';
+  const yanagi = (c, count = 11) => curve(c, '#5f7d38', 1.5) + along(c, count, (i) => E(3.5, i % 2 ? -2.8 : 2.8, 6, 1.9, i % 3 ? K.wakaba : K.matsuba, i % 2 ? -26 : 26), 0.1, 1);
+  const ame = L('M12 30L6 52M30 8L24 30M58 6L54 20M94 60L88 82M10 84L5 104M76 64L70 86M94 12L89 30', K.sora, 1.5);
+  const kaeru = at(83, 128, 1, 0,
+    P('M-13 13C-15 3 -8 -5 1 -6C10 -5 15 3 14 13C8 16 -8 16 -13 13Z', K.wakaba, line(K.sumi, 1.4)) + P('M-8 13C-7 7 7 7 9 13C5 15 -4 15 -8 13Z', K.kinari) +
+    L('M-13 13C-18 12 -18 6 -12 5M14 13C19 12 19 6 13 5', K.sumi, 1.6) + C(-6, -6, 4, K.wakaba, line(K.sumi, 1.3)) + C(5, -6.500, 4, K.wakaba, line(K.sumi, 1.3)) + C(-6.500, -6.500, 1.700, K.sumi) + C(4.500, -7, 1.700, K.sumi) + L('M-5 0Q0 3 6 -1', K.sumi, 1.3));
+  const kasa = L('M49 54L52 102', K.tsuchi, 3) + P('M46 22L49 11L52 22Z', K.sumi) +
+    P('M7 59C9 36 26 21 48 20C72 20 88 36 92 58C85 52 76 52 70 58C64 51 56 51 50 57C43 51 35 51 29 58C22 52 14 53 7 59Z', K.yamabuki, line(K.sumi, 1.8)) +
+    P('M13 46C22 37 34 33 48 33C64 33 77 37 86 45C88 48 89 50 90 53C78 43 62 40 49 40C35 40 21 44 9 54C10 51 11 48 13 46Z', K.shu) + L('M48 20C37 30 31 42 29 58M48 20L50 57M48 20C60 30 67 42 70 58', K.sumi, 1.3);
+  const tofu = P('M24 86C30 80 46 80 52 86C61 94 65 114 67 138H13C14 114 17 95 24 86Z', K.fuji, line(K.sumi, 1.7)) +
+    L('M38 82L44 96M44 82L36 98', K.kinari, 2.4) + P('M20 138C24 131 56 131 60 138L58 147H22Z', K.kinari, line(K.sumi, 1.5)) + P('M24 147H36V151H24ZM44 147H56V151H44Z', K.sumi) +
+    P('M27 87C16 93 9 106 11 119L27 117C33 107 33 95 27 87Z', K.usufuji, line(K.sumi, 1.5)) + P('M45 88C56 87 64 95 63 106L45 111C39 103 39 93 45 88Z', K.usufuji, line(K.sumi, 1.5)) + C(52, 99, 3.6, HADA, line(K.sumi, 1.2)) +
+    E(39, 73, 7.6, 8.6, HADA, 0, line(K.sumi, 1.4)) + P('M30 70C28 58 33 49 43 48C49 49 49 62 47 70C42 65 36 65 30 70Z', K.sumi) + L('M41 72.500H44.500M35 72.500H37', K.sumi, 1.4) + L('M39.500 78.500H42.500', K.shu, 1.4);
+  const kawa = P('M0 162V140C18 133 34 146 54 141C72 136 86 146 102 139V162Z', K.gunjo) + L('M4 151Q14 146 24 151T44 151T64 151T84 151T104 151', K.sora, 1.7);
+  const tsubame = (x, y, s = 1, deg = 0) => at(x, y, s, deg,
+    P('M22 2L58 -9L37 5L55 20L22 9Z', '#25335a', line(K.sumi, 1.2)) + P('M0 -2C14 -5 30 2 40 17C24 17 10 12 2 5Z', '#3c4d80', line(K.sumi, 1.2)) +
+    P('M-25 -4C-19 -13 -6 -12 4 -6C14 -1 22 2 30 6C20 11 6 11 -4 8C-15 6 -23 3 -25 -4Z', '#25335a', line(K.sumi, 1.3)) + P('M-20 1C-10 1 6 4 24 6.500C14 10 2 10 -5 8C-12 6 -17 4 -20 1Z', K.shiro) + P('M-25 -4C-20 -5 -14 -3 -11 1C-14 4 -21 3 -25 -4Z', K.shu) +
+    P('M-5 -6C0 -24 16 -37 37 -42C30 -27 20 -11 9 -2Z', '#25335a', line(K.sumi, 1.3)) + L('M4 -13C11 -23 20 -31 30 -36M8 -8C14 -15 20 -22 26 -28', '#7f90bd', 1.1) + P('M-24 -6L-32 -4L-24 -2.500Z', K.sumi) + C(-17, -6.500, 2, K.shiro) + C(-17.300, -6.500, 1.200, K.sumi));
+  const taiko = at(25, 126, 1, 0, C(0, 0, 18.5, K.tsuchi, line(K.sumi, 1.6)) + ring(12, C(0, -16, 1.4, K.yamabuki)) + C(0, 0, 13.4, K.kinari, line(K.sumi, 1.4)) + ring(3, P('M0 -1.5C5 -2 7.500 -6 5 -9.500C1 -13 -6 -11.500 -9 -6C-6 -8 -2.500 -8 -1 -6C0 -4.500 0 -3 0 -1.5Z', K.sumi)));
+  const m11 = [
+    ame + kasumi(5, 8, 32) + yanagi([97, 2, 86, 26, 98, 66, 86, 108], 13) + yanagi([4, 2, 12, 20, 2, 44, 8, 78], 9) + kawa + tofu + kasa + kaeru,
+    yanagi([12, 0, 4, 40, 22, 80, 12, 132], 14) + yanagi([34, 0, 26, 30, 40, 54, 30, 78], 9) + yanagi([90, 0, 82, 40, 98, 84, 88, 146], 15) + yanagi([68, 0, 62, 16, 74, 30, 66, 44], 6) + tsubame(48, 100, 1.08, -6),
+    yanagi([14, 0, 4, 44, 26, 88, 14, 146], 15) + yanagi([88, 0, 80, 40, 98, 74, 86, 118], 13) + tanzaku(K.shu) + yanagi([30, 0, 24, 24, 38, 40, 28, 62], 7) + yanagi([72, 0, 66, 60, 88, 104, 74, 152], 16),
+    `<rect width="100" height="160" fill="${K.shu}"/>` + L('M16 58L8 84M88 60L80 88M94 100L86 128M58 116L50 144M76 124L70 146M44 70L40 84', K.enji, 2.6) +
+      P('M0 0H100V38C93 49 82 48 78 41C74 53 58 54 54 44C48 56 32 55 29 43C23 51 9 50 5 40L0 43Z', K.sumi) + L('M12 26C16 20 24 20 27 26M44 28C48 21 57 21 60 28M74 24C78 18 86 18 89 24', K.nezu, 2.2) +
+      taiko + P('M62 38L33 90H51L38 132L80 76H60L78 38Z', K.yamabuki, line(K.sumi, 2)) + yanagi([91, 0, 84, 40, 98, 86, 88, 140], 14) + yanagi([8, 0, 14, 24, 4, 50, 10, 84], 9)
+  ];
+
+  /* 十二月 桐 */
+  const kiriHa = (x, y, s = 1, deg = 0) => at(x, y, s, deg,
+    P('M0 -4C-5 -13 -17 -15 -25 -6C-31 1 -28 9 -21 10C-27 18 -20 27 -10 25C-6 31 -2 35 0 41C2 35 6 31 10 25C20 27 27 18 21 10C28 9 31 1 25 -6C17 -15 5 -13 0 -4Z', K.matsuba, line(K.kinari, 1.1)) +
+    L('M0 -1V34M0 7L-19 0M0 7L19 0M0 15L-15 18M0 15L15 18', K.wakaba, 1.5));
+  const KIRI = 'M0 1C-6 0 -7 -8 -5 -12L-2 -10L0 -13.500L2 -10L5 -12C7 -8 6 0 0 1Z';
+  function kiriHana(x, y, s, deg, count) {
+    let out = L(`M0 6V${-count * 10.500 - 2}`, K.tsuchi, 2);
+    for (let i = 0; i < count; i++) {
+      out += at(-1, -i * 10.500, 1 - i * 0.05, -58, P(KIRI, i % 2 ? K.usufuji : K.fuji, line(K.kinari, 0.9))) + at(1, -i * 10.500, 1 - i * 0.05, 58, P(KIRI, i % 2 ? K.fuji : K.usufuji, line(K.kinari, 0.9)));
+    }
+    return at(x, y, s, deg, out + at(0, -count * 10.500, 0.9, 0, P(KIRI, K.fuji, line(K.kinari, 0.9))));
+  }
+  const kiri = kiriHana(50, 88, 1.05, 0, 6) + kiriHana(34, 90, 0.95, -24, 4) + kiriHana(66, 90, 0.95, 24, 4) + kiriHa(30, 98, 0.98, 48) + kiriHa(70, 98, 0.98, -48) + kiriHa(50, 104, 1.2, 0);
+  const hane = (len, w, color, edge = K.kinari) => P(`M0 0C${-w} ${n1(-len * 0.3)} ${-w} ${n1(-len * 0.85)} 0 ${-len}C${w} ${n1(-len * 0.85)} ${w} ${n1(-len * 0.3)} 0 0Z`, color, line(edge, 0.9));
+  const ogi = (x, y, from, to, count, len, w, colors) => at(x, y, 1, 0, Array.from({ length: count }, (_, i) =>
+    `<g transform="rotate(${n1(from + (to - from) * i / (count - 1))})">${hane(len - Math.abs(i - count / 2) * 1.5, w, colors[i % colors.length])}</g>`).join(''));
+  const oDori = (d, color, x, y, deg) => L(d, K.sumi, 8.4) + L(d, color, 5.6) + L(d, K.yamabuki, 1.3) +
+    at(x, y, 1, deg, P('M0 -7C-9 -2 -10 9 0 15C10 9 9 -2 0 -7Z', color, line(K.sumi, 1.5)) + C(0, 6, 4.6, K.yamabuki) + C(0, 6, 2.3, K.gunjo));
+  const kanmuri = (d, color, x, y) => L(d, K.sumi, 3.4) + L(d, color, 1.9) + C(x, y, 2.7, K.yamabuki, line(K.sumi, 1));
+  const hoo = oDori('M60 62C86 56 100 80 84 104', K.shu, 82, 107, 24) + oDori('M58 65C80 68 86 94 65 111', K.matsuba, 63, 113, 34) + oDori('M55 67C70 76 66 98 44 108', K.fuji, 41, 109, 52) +
+    ogi(54, 54, -4, 88, 8, 46, 6.4, [K.shu, K.fuji, K.gunjo]) + ogi(54, 54, 4, 82, 6, 31, 5.4, [K.yamabuki, K.daidai]) + ogi(54, 54, 14, 72, 4, 18, 4.6, [K.matsuba]) +
+    ogi(37, 60, -150, -84, 6, 30, 5.6, [K.gunjo, K.fuji, K.shu]) + ogi(37, 60, -142, -92, 4, 19, 5, [K.daidai, K.yamabuki]) +
+    kanmuri('M27 23C32 15 38 13 44 13', K.shu, 45, 13) + kanmuri('M28 25C35 20 41 20 47 22', K.fuji, 48, 22) + kanmuri('M25 22C26 15 30 11 34 9', K.gunjo, 35, 8.5) +
+    P('M31 44C38 41 44 46 50 50C60 53 65 60 62 67C54 74 39 72 33 64C28 57 26 48 31 44Z', K.yamabuki, line(K.sumi, 1.6)) + L('M39 54Q42 57 45 54M43 61Q46 64 49 61M36 62Q39 65 42 62M50 56Q53 59 56 56M50 67Q53 70 56 66', K.daidai, 1.7) +
+    L('M37 54C25 50 20 40 25 29', K.sumi, 9.4) + L('M37 54C25 50 20 40 25 29', K.yamabuki, 6.4) + L('M27 46L31 44M24 40L28 39', K.daidai, 1.4) + C(24.5, 27, 5.6, K.yamabuki, line(K.sumi, 1.5)) +
+    P('M20 24.5C15 24 11 26 10 31C14 30 17 31 20 30.500Z', K.shu, line(K.sumi, 1.1)) + C(23, 26, 1.9, K.shiro) + C(22.700, 26, 1.200, K.sumi);
+  const m12 = [
+    at(100, 0, 1, 0, `<g transform="scale(-1 1)">${kasumi(5, 8, 26)}</g>`) + kiriHa(16, 132, 0.8, 36) + kiriHa(84, 134, 0.8, -36) + kiriHana(24, 128, 0.62, -14, 3) + hoo + kiriHa(50, 132, 0.92, 0) + kiriHa(28, 146, 0.8, 20) + kiriHa(74, 146, 0.8, -20),
+    kiri,
+    kiriHana(32, 84, 1.05, -10, 5) + kiriHana(64, 92, 1.1, 12, 6) + kiriHa(24, 92, 1.05, 34) + kiriHa(78, 102, 1.05, -40) + kiriHa(48, 110, 1.2, 6),
+    `<rect y="98" width="100" height="62" fill="${K.yamabuki}"/>` + kiriHana(36, 90, 1.1, -8, 6) + kiriHana(66, 88, 1.0, 14, 4) + kiriHa(26, 100, 1.05, 40) + kiriHa(74, 98, 1.05, -34) + kiriHa(52, 108, 1.2, -4)
+  ];
+  const ART = [m01, m02, m03, m04, m05, m06, m07, m08, m09, m10, m11, m12].flat();
+  return { ART, K };
+  })();
+
+  /* ========== 札とルール（画面とは切り離してある） ==========
+     ルールは任天堂の「花札の遊びかた（こいこい）」を基準にした。
+     https://www.nintendo.com/jp/others/hanafuda_kabufuda/howtoplay/koikoi/index.html */
+  const KANJI = ['一', '二', '三', '四', '五', '六', '七', '八', '九', '十', '十一', '十二'];
+  const PLANTS = ['松', '梅', '桜', '藤', '菖蒲', '牡丹', '萩', '芒', '菊', '紅葉', '柳', '桐'];
+  // 札番号 = (月-1)×4 + 0〜3。種類は h:光 t:タネ s:短冊 k:カス
+  const CARDS = [
+    '松に鶴h,松に赤短s,松のカスk,松のカスk', '梅に鶯t,梅に赤短s,梅のカスk,梅のカスk', '桜に幕h,桜に赤短s,桜のカスk,桜のカスk',
+    '藤に不如帰t,藤に短冊s,藤のカスk,藤のカスk', '菖蒲に八橋t,菖蒲に短冊s,菖蒲のカスk,菖蒲のカスk', '牡丹に蝶t,牡丹に青短s,牡丹のカスk,牡丹のカスk',
+    '萩に猪t,萩に短冊s,萩のカスk,萩のカスk', '芒に月h,芒に雁t,芒のカスk,芒のカスk', '菊に盃t,菊に青短s,菊のカスk,菊のカスk',
+    '紅葉に鹿t,紅葉に青短s,紅葉のカスk,紅葉のカスk', '柳に小野道風h,柳に燕t,柳に短冊s,柳のカスk', '桐に鳳凰h,桐のカスk,桐のカスk,桐のカスk'
+  ].join(',').split(',').map((text, id) => ({ id, month: id >> 2, name: text.slice(0, -1), kind: text.slice(-1) }));
+  const KIND_NAME = { h: '光', t: 'タネ', s: '短冊', k: 'カス' };
+  const MAKU = 8, TSUKI = 28, SAKAZUKI = 32, MICHIKAZE = 40;
+  const INOSHIKACHO = [24, 36, 20], AKATAN = [1, 5, 9], AOTAN = [21, 33, 37];
+  const YAKU = {
+    goko: { name: '五光', pt: 10, need: '光札を5枚すべて' },
+    shiko: { name: '四光', pt: 8, need: '小野道風をのぞく光札4枚' },
+    ameshiko: { name: '雨四光', pt: 7, need: '小野道風を入れた光札4枚' },
+    sanko: { name: '三光', pt: 5, need: '小野道風をのぞく光札3枚' },
+    hanami: { name: '花見で一杯', pt: 5, need: '桜に幕と菊に盃' },
+    tsukimi: { name: '月見で一杯', pt: 5, need: '芒に月と菊に盃' },
+    inoshikacho: { name: '猪鹿蝶', pt: 5, need: '萩に猪・紅葉に鹿・牡丹に蝶' },
+    akatan: { name: '赤短', pt: 5, need: '文字の入った赤い短冊3枚（松・梅・桜）' },
+    aotan: { name: '青短', pt: 5, need: '青い短冊3枚（牡丹・菊・紅葉）' },
+    tane: { name: 'タネ', pt: 1, need: 'タネ札5枚。1枚ふえるごとに1文' },
+    tan: { name: 'タン', pt: 1, need: '短冊札5枚。1枚ふえるごとに1文' },
+    kasu: { name: 'カス', pt: 1, need: 'カス札10枚。1枚ふえるごとに1文' }
+  };
+  const kindOf = (ids, kind) => ids.filter((id) => CARDS[id].kind === kind);
+  // 菊に盃はタネにもカスにも数える
+  const kasuOf = (ids) => ids.filter((id) => CARDS[id].kind === 'k' || id === SAKAZUKI);
+
+  // 取り札から役を調べる
+  function judge(ids) {
+    const list = [];
+    const add = (key, cards, pt = YAKU[key].pt) => list.push({ key, pt, ids: cards });
+    const hikari = kindOf(ids, 'h');
+    const rain = hikari.includes(MICHIKAZE);
+    // 光の役は、いちばん上の1つだけ
+    if (hikari.length === 5) add('goko', hikari);
+    else if (hikari.length === 4) add(rain ? 'ameshiko' : 'shiko', hikari);
+    else if (hikari.length === 3 && !rain) add('sanko', hikari);
+    const set = (key, need) => { if (need.every((id) => ids.includes(id))) add(key, need); };
+    set('hanami', [MAKU, SAKAZUKI]);
+    set('tsukimi', [TSUKI, SAKAZUKI]);
+    set('inoshikacho', INOSHIKACHO);
+    set('akatan', AKATAN);
+    set('aotan', AOTAN);
+    [['tane', kindOf(ids, 't'), 5], ['tan', kindOf(ids, 's'), 5], ['kasu', kasuOf(ids), 10]].forEach(([key, cards, need]) => {
+      if (cards.length >= need) add(key, cards, cards.length - need + 1);
+    });
+    return list;
+  }
+  const sumOf = (list) => list.reduce((total, yaku) => total + yaku.pt, 0);
+  // 7文以上で2倍、相手がこいこいしていたら2倍
+  const withBonus = (base, rivalKoi) => base * (base >= 7 ? 2 : 1) * (rivalKoi ? 2 : 1);
+
+  // 役の進み具合。rival は相手の取り札（取られて作れなくなった役が分かる）
+  function progress(ids, rival) {
+    const h = kindOf(ids, 'h').filter((id) => id !== MICHIKAZE).length;
+    const rain = ids.includes(MICHIKAZE) ? 1 : 0;
+    const lost = kindOf(rival, 'h').filter((id) => id !== MICHIKAZE).length;
+    const light = h < 3 ? ['三光', h, 3] : h === 4 ? ['五光', 4 + rain, 5] : rain ? ['五光', 4, 5] : ['四光', 3, 4];
+    const lightDead = h < 3 ? lost > 1 : h === 3 ? (rain ? lost > 0 : lost > 0 && rival.includes(MICHIKAZE)) : !rain && rival.includes(MICHIKAZE);
+    const rows = [{ key: 'light', name: light[0], have: light[1], need: light[2], dead: lightDead }];
+    [['hanami', [MAKU, SAKAZUKI]], ['tsukimi', [TSUKI, SAKAZUKI]], ['inoshikacho', INOSHIKACHO], ['akatan', AKATAN], ['aotan', AOTAN]].forEach(([key, need]) => {
+      rows.push({ key, name: YAKU[key].name, have: need.filter((id) => ids.includes(id)).length, need: need.length, dead: need.some((id) => rival.includes(id)) });
+    });
+    [['tane', kindOf(ids, 't'), 5, 9 - kindOf(rival, 't').length], ['tan', kindOf(ids, 's'), 5, 10 - kindOf(rival, 's').length], ['kasu', kasuOf(ids), 10, 25 - kasuOf(rival).length]].forEach(([key, cards, need, left]) => {
+      rows.push({ key, name: YAKU[key].name, have: cards.length, need, dead: left < need });
+    });
+    return rows;
+  }
+
+  // 乱数。番号（seed）が同じなら、いつも同じ配りになる
+  function randomFrom(...numbers) {
+    let a = numbers.reduce((hash, n) => Math.imul(hash ^ (n + 0x9e3779b9), 0x85ebca6b) ^ (hash >>> 13), 0x2545f491);
+    return () => {
+      a = (a + 0x6d2b79f5) | 0;
+      let t = Math.imul(a ^ (a >>> 15), a | 1);
+      t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+  function shuffle(array, random) {
+    for (let i = array.length - 1; i > 0; i--) {
+      const j = Math.floor(random() * (i + 1));
+      [array[i], array[j]] = [array[j], array[i]];
+    }
+    return array;
+  }
+  const newDeck = (random) => shuffle(CARDS.map((card) => card.id), random);
+  const countByMonth = (ids) => ids.reduce((count, id) => { count[id >> 2]++; return count; }, new Array(12).fill(0));
+
+  /* ---- 対局の進行。0=あなた 1=コンピュータ ----
+     phase: play（手札を出す）→ draw（山札をめくる）→ pick（取る札を選ぶ）/ settle（めくった札を片づける）
+            → decide（こいこいか勝負か）→ 次の手番 … → monthEnd → gameEnd */
+  function newGame(seed, months, level, dealer) {
+    const g = { v: 1, seed, months, level, month: 1, dealer, score: [0, 0], log: [] };
+    deal(g);
+    return g;
+  }
+  function deal(g) {
+    let deck, times = 0;
+    // 場に同じ月が4枚そろったら配り直す
+    do { deck = newDeck(randomFrom(g.seed, g.month, times++)); } while (Math.max(...countByMonth(deck.slice(16, 24))) === 4);
+    const byMonth = (a, b) => a - b;
+    Object.assign(g, {
+      hands: [deck.slice(0, 8).sort(byMonth), deck.slice(8, 16).sort(byMonth)], field: [...deck.slice(16, 24), null, null], deck: deck.slice(24),
+      taken: [[], []], koi: [0, 0], base: [0, 0], open: null, turn: g.dealer, phase: 'play', result: null
+    });
+    // 手役: 同じ月が4枚、または同じ月の2枚が4組なら6文
+    const lucky = g.hands.map((hand) => { const count = countByMonth(hand); return count.includes(4) ? '手四' : count.filter((n) => n === 2).length === 4 ? 'くっつき' : ''; });
+    if (lucky[0] || lucky[1]) finish(g, lucky[0] && lucky[1] ? -1 : lucky[0] ? 0 : 1, lucky);
+  }
+  const matches = (g, id) => g.field.filter((other) => other !== null && other >> 2 === id >> 2);
+
+  // 札を場に出す。合う札があれば取る（2枚あるときは target を選ぶ、3枚あるときは全部）
+  function putCard(g, id, target) {
+    const same = matches(g, id);
+    if (!same.length) {
+      const empty = g.field.indexOf(null);
+      if (empty < 0) g.field.push(id); else g.field[empty] = id;
+      return [];
+    }
+    const got = same.length === 2 ? [same.includes(target) ? target : same[0]] : same;
+    g.field = g.field.map((other) => (got.includes(other) ? null : other));
+    g.taken[g.turn].push(id, ...got);
+    return [id, ...got];
+  }
+  function playHand(g, id, target) {
+    g.hands[g.turn] = g.hands[g.turn].filter((other) => other !== id);
+    g.phase = 'draw';
+    return putCard(g, id, target);
+  }
+  function turnUp(g) {
+    g.open = g.deck.shift();
+    g.phase = matches(g, g.open).length === 2 ? 'pick' : 'settle';
+    return g.open;
+  }
+  function settle(g, target) {
+    const got = putCard(g, g.open, target);
+    g.open = null;
+    const base = sumOf(judge(g.taken[g.turn]));
+    if (base > g.base[g.turn]) {
+      // 手札を使い切っていたら、続けられないのでそのまま上がり
+      if (g.hands[g.turn].length) g.phase = 'decide'; else finish(g, g.turn);
+    } else nextTurn(g);
+    return got;
+  }
+  function nextTurn(g) {
+    if (!g.hands[0].length && !g.hands[1].length) { finish(g, -1); return; }
+    g.turn = 1 - g.turn;
+    g.phase = 'play';
+  }
+  function callKoikoi(g) {
+    g.base[g.turn] = sumOf(judge(g.taken[g.turn]));
+    g.koi[g.turn]++;
+    nextTurn(g);
+  }
+  const callAgari = (g) => finish(g, g.turn);
+
+  // 月の終わり。winner が -1 なら流れ（引き分け）
+  function finish(g, winner, lucky = null) {
+    const yaku = winner < 0 || lucky ? [] : judge(g.taken[winner]).map(({ key, pt }) => ({ key, pt }));
+    const base = winner < 0 ? 0 : lucky ? 6 : sumOf(yaku);
+    const rivalKoi = winner >= 0 && !lucky && g.koi[1 - winner] > 0;
+    const pts = lucky ? base : withBonus(base, rivalKoi);
+    g.result = { winner, yaku, lucky: lucky ? lucky[Math.max(winner, 0)] : '', base, seven: !lucky && base >= 7, rivalKoi, pts };
+    if (winner >= 0) g.score[winner] += pts;
+    const ids = winner < 0 ? [] : lucky ? g.hands[winner] : [...new Set(judge(g.taken[winner]).flatMap((y) => y.ids))];
+    g.log.push({ winner, pts, keys: yaku.map((y) => y.key), ids });
+    g.phase = 'monthEnd';
+  }
+  // 勝った方が次の親。流れたら親を交代する
+  function nextMonth(g) {
+    const { winner } = g.result;
+    if (g.month >= g.months) { g.phase = 'gameEnd'; return; }
+    g.dealer = winner < 0 ? 1 - g.dealer : winner;
+    g.month++;
+    deal(g);
+  }
+
+  // 保存した対局が壊れていないか確かめる
+  function isValidGame(g) {
+    const isInt = (n, min, max) => Number.isInteger(n) && n >= min && n <= max;
+    const pair = (a, test) => Array.isArray(a) && a.length === 2 && a.every(test);
+    try {
+      if (!g || g.v !== 1 || !isInt(g.seed, 0, 0xffffffff) || ![3, 6, 12].includes(g.months) || !isInt(g.level, 0, 2) || !isInt(g.month, 1, g.months)) return false;
+      if (!isInt(g.dealer, 0, 1) || !isInt(g.turn, 0, 1) || !['play', 'draw', 'pick', 'settle', 'decide', 'monthEnd', 'gameEnd'].includes(g.phase)) return false;
+      if (![g.score, g.koi, g.base].every((a) => pair(a, (n) => isInt(n, 0, 99999)))) return false;
+      if (!pair(g.hands, Array.isArray) || !pair(g.taken, Array.isArray) || !Array.isArray(g.field) || !Array.isArray(g.deck) || !Array.isArray(g.log)) return false;
+      const all = [...g.hands.flat(), ...g.taken.flat(), ...g.field.filter((id) => id !== null), ...g.deck, ...(g.open === null ? [] : [g.open])];
+      if (all.length !== 48 || new Set(all).size !== 48 || !all.every((id) => isInt(id, 0, 47))) return false;
+      if ((g.phase === 'pick' || g.phase === 'settle') !== (g.open !== null)) return false;
+      if (g.phase === 'play' && !g.hands[g.turn].length) return false;
+      if (!g.log.every((m) => m && isInt(m.winner, -1, 1) && isInt(m.pts, 0, 99999) && Array.isArray(m.keys) && m.keys.every((key) => YAKU[key]) && Array.isArray(m.ids) && m.ids.every((id) => isInt(id, 0, 47)))) return false;
+      const ended = g.phase === 'monthEnd' || g.phase === 'gameEnd';
+      if (g.log.length !== g.month - (ended ? 0 : 1)) return false;
+      return !ended || (!!g.result && isInt(g.result.winner, -1, 1) && isInt(g.result.pts, 0, 99999) && isInt(g.result.base, 0, 99999) && Array.isArray(g.result.yaku) && g.result.yaku.every((y) => YAKU[y.key] && isInt(y.pt, 1, 99)));
+    } catch { return false; }
+  }
+
+  /* ========== コンピュータの思考 ==========
+     渡すのは「その人から見えるもの」だけ。相手の手札と山札の中身は渡さない */
+  function viewOf(g, who) {
+    return {
+      hand: g.hands[who], field: g.field.filter((id) => id !== null), open: g.open, taken: [g.taken[who], g.taken[1 - who]],
+      koi: [g.koi[who], g.koi[1 - who]], base: [g.base[who], g.base[1 - who]], rivalHand: g.hands[1 - who].length,
+      lead: g.score[who] - g.score[1 - who], last: g.month === g.months, level: g.level, key: [g.seed, g.month, g.deck.length, who]
+    };
+  }
+
+  // 取り札を数で持つと、点数の計算が速い
+  // 0:光（小野道風以外） 1:小野道風 2:幕 3:月 4:盃 5:猪鹿蝶 6:赤短 7:青短 8:タネ 9:短冊 10:カス
+  const COUNTS = CARDS.map(({ id, kind }) => {
+    const list = [kind === 'h' ? (id === MICHIKAZE ? 1 : 0) : kind === 't' ? 8 : kind === 's' ? 9 : 10];
+    [[MAKU], [TSUKI], [SAKAZUKI], INOSHIKACHO, AKATAN, AOTAN].forEach((set, i) => { if (set.includes(id)) list.push(i + 2); });
+    if (id === SAKAZUKI) list.push(10);
+    return list;
+  });
+  const addTo = (count, id) => { for (const i of COUNTS[id]) count[i]++; };
+  const tally = (ids) => { const count = new Int8Array(11); ids.forEach((id) => addTo(count, id)); return count; };
+  function points(c) {
+    let p = c[0] === 4 ? (c[1] ? 10 : 8) : c[0] === 3 ? (c[1] ? 7 : 5) : 0;
+    if (c[4]) p += (c[2] + c[3]) * 5;
+    if (c[5] === 3) p += 5;
+    if (c[6] === 3) p += 5;
+    if (c[7] === 3) p += 5;
+    if (c[8] > 4) p += c[8] - 4;
+    if (c[9] > 4) p += c[9] - 4;
+    if (c[10] > 9) p += c[10] - 9;
+    return p;
+  }
+  // 役にどれだけ近づいたかの見積もり
+  const SET3 = [0, 0.6, 2, 5];
+  const potential = (c) => [0, 1, 2.6, 6, 10][c[0]] + c[1] * (c[0] > 1 ? 1.6 : 0.5) + (c[4] ? 1.6 + (c[2] + c[3]) * 4 : (c[2] + c[3]) * 0.8) +
+    SET3[c[5]] + SET3[c[6]] + SET3[c[7]] + (c[8] > 4 ? c[8] - 3 : c[8] * 0.35) + (c[9] > 4 ? c[9] - 3 : c[9] * 0.3) + (c[10] > 9 ? c[10] - 8 : c[10] * 0.12);
+  const gainOf = (count, ids) => { const after = Int8Array.from(count); ids.forEach((id) => addTo(after, id)); return potential(after) - potential(count); };
+
+  // 出し方の候補 {id, target, got}
+  function options(field, ids) {
+    return ids.flatMap((id) => {
+      const same = field.filter((other) => other >> 2 === id >> 2);
+      return same.length === 2 ? same.map((target) => ({ id, target, got: [id, target] })) : [{ id, target: same[0], got: same.length ? [id, ...same] : [] }];
+    });
+  }
+  const best = (list, score) => list.reduce((top, item) => { const s = score(item); return !top || s > top.s ? { item, s } : top; }, null).item;
+
+  // 試し打ち用の、ざっくりした札の値打ち
+  const WORTH = CARDS.map(({ id, kind }) => ({ h: 7, t: 3, s: 2.5, k: 1 }[kind] + (id === SAKAZUKI ? 6 : 0) + (id === MAKU || id === TSUKI ? 1 : 0) - (id === MICHIKAZE ? 3 : 0) + ([...INOSHIKACHO, ...AKATAN, ...AOTAN].includes(id) ? 2 : 0)));
+
+  // 見えない札を適当に配って最後まで打ってみる。戻り値は自分から見た文数
+  function playout(s, random) {
+    const { hands, counts, field, deck, koi, base } = s;
+    let { who, step } = s; // step 0:手札を出す 1:山札をめくる
+    const take = (id) => {
+      const m = id >> 2;
+      const same = field[m];
+      if (!same.length) { same.push(id); return; }
+      addTo(counts[who], id);
+      if (same.length === 2) {
+        const i = WORTH[same[0]] >= WORTH[same[1]] ? 0 : 1;
+        addTo(counts[who], same[i]);
+        same.splice(i, 1);
+      } else { same.forEach((other) => addTo(counts[who], other)); same.length = 0; }
+    };
+    let next = 0;
+    for (;;) {
+      if (step === 0) {
+        const hand = hands[who];
+        if (!hand.length) return 0;
+        let top = 0, topScore = -1e9;
+        for (let i = 0; i < hand.length; i++) {
+          const same = field[hand[i] >> 2];
+          let score = random() * 1.5;
+          if (same.length) { score += WORTH[hand[i]]; for (const id of same) score += WORTH[id]; } else score -= WORTH[hand[i]] * 0.6;
+          if (score > topScore) { topScore = score; top = i; }
+        }
+        take(hand.splice(top, 1)[0]);
+      }
+      take(deck[next++]);
+      const p = points(counts[who]);
+      if (p > base[who]) return withBonus(p, koi[1 - who] > 0) * (who ? -1 : 1);
+      if (!hands[0].length && !hands[1].length) return 0;
+      who = 1 - who;
+      step = 0;
+    }
+  }
+  // 候補ごとに同じ条件で times 回ずつ試し、平均がいちばん良いものを選ぶ
+  function simulate(view, list, start, times) {
+    const seen = new Set([...view.hand, ...view.field, ...view.taken[0], ...view.taken[1], ...(view.open === null ? [] : [view.open])]);
+    const unseen = CARDS.map((card) => card.id).filter((id) => !seen.has(id));
+    const random = randomFrom(...view.key, list.length);
+    const counts = [tally(view.taken[0]), tally(view.taken[1])];
+    // 最後の月は、文数より総合の勝ち負けを重く見る
+    const value = (pts) => pts + (view.last ? 25 * Math.sign(view.lead + pts) : 0);
+    const total = list.map(() => 0);
+    for (let n = 0; n < times; n++) {
+      shuffle(unseen, random);
+      const luck = Math.floor(random() * 4294967296);
+      list.forEach((item, i) => {
+        const field = Array.from({ length: 12 }, () => []);
+        view.field.forEach((id) => field[id >> 2].push(id));
+        const s = { hands: [[...view.hand], unseen.slice(0, view.rivalHand)], deck: unseen.slice(view.rivalHand), counts: counts.map((c) => Int8Array.from(c)), field, koi: [...view.koi], base: [...view.base], who: 0, step: 1 };
+        total[i] += value(start(s, item, randomFrom(luck)));
+      });
+    }
+    return total.map((t) => t / times);
+  }
+  const applyTo = (s, item) => {
+    const m = item.id >> 2;
+    if (item.got.length) { item.got.forEach((id) => addTo(s.counts[0], id)); s.field[m] = s.field[m].filter((id) => !item.got.includes(id)); } else s.field[m].push(item.id);
+  };
+  const TIMES = 500;
+
+  // 手札から出す札を決める
+  function thinkPlay(view, level = view.level) {
+    const list = options(view.field, view.hand);
+    const random = randomFrom(...view.key, 7);
+    if (level === 0) {
+      const takes = list.filter((item) => item.got.length);
+      const pool = takes.length && random() < 0.75 ? takes : list;
+      return pool[Math.floor(random() * pool.length)];
+    }
+    const [mine, rival] = view.taken.map(tally);
+    if (level === 1) return best(list, (item) => (item.got.length ? gainOf(mine, item.got) + gainOf(rival, item.got) * 0.5 : -gainOf(mine, [item.id]) * 0.5 - gainOf(rival, [item.id]) * 0.5) + random() * 0.2);
+    if (list.length === 1) return list[0];
+    const score = simulate(view, list, (s, item, r) => { s.hands[0] = s.hands[0].filter((id) => id !== item.id); applyTo(s, item); return playout(s, r); }, TIMES);
+    return list[score.indexOf(Math.max(...score))];
+  }
+  // めくった札で、2枚のうちどちらを取るか
+  function thinkPick(view, level = view.level) {
+    const list = options(view.field, [view.open]);
+    const [mine, rival] = view.taken.map(tally);
+    if (level === 0) return list[Math.floor(randomFrom(...view.key, 11)() * list.length)].target;
+    return best(list, (item) => gainOf(mine, item.got) + gainOf(rival, item.got) * 0.5).target;
+  }
+  // こいこいするなら true
+  function thinkKoikoi(view, level = view.level) {
+    const now = sumOf(judge(view.taken[0]));
+    const pts = withBonus(now, view.koi[1] > 0);
+    const random = randomFrom(...view.key, 13);
+    if (level === 0) return pts < 5 && view.hand.length > 2 && random() < 0.4;
+    if (level === 1) return pts < 5 && view.hand.length > 3 && !view.koi[1] && potential(tally(view.taken[1])) < 6;
+    const stop = pts + (view.last ? 25 * Math.sign(view.lead + pts) : 0);
+    const [go] = simulate(view, [null], (s, _, r) => { s.koi[0]++; s.base[0] = now; s.who = 1; s.step = 0; return playout(s, r); }, TIMES * 4);
+    return go > stop;
+  }
+
+  /* ========== 保存 ========== */
+  const KEY = 'special01_'; // ほかの日と重ならないようにする頭の文字
+  const LEVELS = ['やさしい', 'ふつう', 'つよい'];
+  function load(name, check, fallback) {
+    try {
+      const value = JSON.parse(localStorage.getItem(KEY + name));
+      return check(value) ? value : fallback;
+    } catch { return fallback; }
+  }
+  // 保存できない環境でも、遊ぶことはできるようにする
+  const save = (name, value) => { try { localStorage.setItem(KEY + name, JSON.stringify(value)); } catch { /* 保存なしで続ける */ } };
+  const forget = (name) => { try { localStorage.removeItem(KEY + name); } catch { /* 何もしない */ } };
+  const isCount = (n) => Number.isInteger(n) && n >= 0;
+
+  const isSettings = (s) => !!s && ['sound', 'fast', 'numbers', 'marks'].every((key) => typeof s[key] === 'boolean') && [3, 6, 12].includes(s.months) && [0, 1, 2].includes(s.level);
+  const settings = load('settings', isSettings, { sound: true, fast: false, numbers: false, marks: true, months: 3, level: 1 });
+  const newStats = () => ({ v: 1, win: 0, lose: 0, even: 0, best: 0, bestMonth: 0, streak: 0, bestStreak: 0, yaku: {} });
+  const isStats = (s) => !!s && s.v === 1 && ['win', 'lose', 'even', 'best', 'bestMonth', 'streak', 'bestStreak'].every((key) => isCount(s[key])) && !!s.yaku && typeof s.yaku === 'object' && Object.entries(s.yaku).every(([key, n]) => YAKU[key] && isCount(n));
+  let stats = load('stats', isStats, newStats());
+
+  /* ========== 音（Web Audioで作る。音のファイルは使わない） ========== */
+  let audio = null;
+  function wakeAudio() {
+    const Audio = window.AudioContext || window.webkitAudioContext;
+    if (!audio && Audio) audio = new Audio();
+    if (audio && audio.state !== 'running') audio.resume();
+  }
+  // 札を打つ音: 短い雑音と低い胴鳴り
+  function slap(volume = 0.5, delay = 0) {
+    if (!settings.sound || !audio) return;
+    const at = audio.currentTime + delay;
+    const buffer = audio.createBuffer(1, audio.sampleRate * 0.05, audio.sampleRate);
+    const data = buffer.getChannelData(0);
+    for (let i = 0; i < data.length; i++) data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (data.length * 0.16));
+    const noise = audio.createBufferSource();
+    const band = audio.createBiquadFilter();
+    const gain = audio.createGain();
+    noise.buffer = buffer;
+    band.type = 'bandpass'; band.frequency.value = 2100; band.Q.value = 0.8;
+    gain.gain.value = volume;
+    noise.connect(band).connect(gain).connect(audio.destination);
+    noise.start(at);
+    drum(volume * 0.5, delay, 190, 0.07);
+  }
+  function drum(volume, delay = 0, from = 120, length = 0.4) {
+    if (!settings.sound || !audio) return;
+    const at = audio.currentTime + delay;
+    const osc = audio.createOscillator();
+    const gain = audio.createGain();
+    osc.frequency.setValueAtTime(from, at);
+    osc.frequency.exponentialRampToValueAtTime(from * 0.45, at + length);
+    gain.gain.setValueAtTime(volume, at);
+    gain.gain.exponentialRampToValueAtTime(0.001, at + length);
+    osc.connect(gain).connect(audio.destination);
+    osc.start(at); osc.stop(at + length);
+  }
+  // 琴の音: 弦をはじいた波を計算する（Karplus-Strong法）。同じ高さは作り直さない
+  const strings = {};
+  function koto(freq, delay = 0, volume = 0.32) {
+    if (!settings.sound || !audio) return;
+    if (!strings[freq]) {
+      const rate = audio.sampleRate;
+      const size = Math.round(rate / freq);
+      const buffer = audio.createBuffer(1, rate * 1.6, rate);
+      const data = buffer.getChannelData(0);
+      for (let i = 0; i < data.length; i++) data[i] = i < size ? Math.random() * 2 - 1 : (data[i - size] + data[Math.max(0, i - size - 1)]) * 0.4985;
+      for (let i = 0; i < data.length; i++) data[i] *= 1 - i / data.length;
+      strings[freq] = buffer;
+    }
+    const source = audio.createBufferSource();
+    const gain = audio.createGain();
+    source.buffer = strings[freq];
+    gain.gain.value = volume;
+    source.connect(gain).connect(audio.destination);
+    source.start(audio.currentTime + delay);
+  }
+  // 都節音階（レ・ミ♭・ソ・ラ・シ♭）
+  const SCALE = [293.66, 311.13, 392, 440, 466.16, 587.33, 622.25, 783.99, 880];
+  const melody = (notes, gap = 0.13) => notes.forEach((n, i) => koto(SCALE[n], i * gap));
+  const sounds = {
+    deal: () => { for (let i = 0; i < 8; i++) slap(0.12, i * 0.05); }, flip: () => slap(0.2), put: () => slap(0.5), take: () => { slap(0.28); slap(0.28, 0.07); },
+    yaku: () => melody([2, 3, 5, 7]), koikoi: () => { drum(0.6); drum(0.7, 0.2); }, win: () => { melody([0, 2, 3, 5, 6, 8]); drum(0.5, 0.8); }, lose: () => melody([5, 4, 3, 1, 0], 0.2), even: () => melody([3, 2], 0.25)
+  };
+
+  /* ========== 札の部品 ========== */
+  const $ = (id) => document.getElementById(id);
+  const wrap = (body) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 160" width="300" height="480"><defs><clipPath id="cp"><rect x="5" y="5" width="90" height="150" rx="3"/></clipPath></defs><rect width="100" height="160" rx="7" fill="${K.sumi}"/><rect x="5" y="5" width="90" height="150" rx="3" fill="${K.kinari}"/><g clip-path="url(#cp)">${body}</g></svg>`;
+  const PICTURES = ART.map((body) => URL.createObjectURL(new Blob([wrap(body)], { type: 'image/svg+xml' })));
+  const img = (id, alt = CARDS[id].name) => `<img src="${PICTURES[id]}" alt="${alt}" width="100" height="160">`;
+  const imgs = (ids) => `<div class="cards">${ids.map((id) => img(id)).join('')}</div>`;
+
+  const table = $('table');
+  const board = $('board');
+  const cards = CARDS.map(({ id, month }) => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'card is-back';
+    button.dataset.id = id;
+    button.innerHTML = `<span class="card__inner"><span class="card__face card__front">${img(id, '')}<span class="card__month">${month + 1}月</span></span><span class="card__face card__back"></span></span>`;
+    board.appendChild(button);
+    return button;
+  });
+  ['taken0', 'taken1'].forEach((id) => { $(id).innerHTML = ['光', 'タネ', '短冊', 'カス'].map((name) => `<div><p>${name} <b>0</b></p></div>`).join(''); });
+  const groupsOf = (ids) => ['h', 't', 's', 'k'].map((kind) => kindOf(ids, kind));
+
+  /* ========== 盤面 ========== */
+  let g = null;          // 対局の状態
+  let picked = null;     // 選んでいる手札
+  let landing = null;    // 出している途中の札 {id, on}
+  let shown = null;      // 表を見せている相手の札
+  let runNo = 0;         // 画面を離れたら進行を止めるための番号
+  let gathering = false; // 配る前に、札を山札へ集めているところ
+  let ready = false;     // 進行が止まっていて、人が札を選べるとき
+  let byKey = false;     // キーボードで操作しているか
+
+  // 置く場所を計算して、札を動かす
+  function place() {
+    const origin = table.getBoundingClientRect();
+    const box = (node) => { const r = node.getBoundingClientRect(); return { x: r.left - origin.left, y: r.top - origin.top, w: r.width, h: r.height }; };
+    const put = (id, x, y, w, z) => { cards[id].style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) scale(${(w / 100).toFixed(4)})`; cards[id].style.zIndex = z; };
+    const row = (ids, x, y, w, room, z, lift = () => 0, gap = 6, align = 0.5) => {
+      const step = ids.length > 1 ? Math.min(w + gap, (room - w) / (ids.length - 1)) : 0;
+      const start = x + (room - w - step * (ids.length - 1)) * align;
+      ids.forEach((id, i) => put(id, start + step * i, y - lift(id), w, z + i));
+    };
+    // 場。いちばん大きく置ける列数を選ぶ
+    const node = $('field');
+    const style = getComputedStyle(node);
+    const area = box(node);
+    const padX = parseFloat(style.paddingLeft), padY = parseFloat(style.paddingTop);
+    const count = g.field.length, gap = Math.max(6, area.w * 0.014), W = area.w - padX * 2, H = area.h - padY * 2;
+    let fit = { w: 0 };
+    for (let cols = 3; cols <= count; cols++) {
+      const rows = Math.ceil(count / cols);
+      const w = Math.min((W - gap * (cols + 1)) / (cols + 1), (H - gap * (rows - 1)) / rows / 1.6, 100);
+      if (w > fit.w + 0.5) fit = { w, cols, rows };
+    }
+    const { w, cols, rows } = fit;
+    const left = area.x + (area.w - w * (cols + 1) - gap * (cols + 1)) / 2;
+    const slotX = left + w + gap * 2, slotY = area.y + (area.h - rows * w * 1.6 - (rows - 1) * gap) / 2;
+    const spot = (i) => [slotX + (i % cols) * (w + gap), slotY + Math.floor(i / cols) * (w * 1.6 + gap)];
+    // 山札と、残り枚数
+    const deckY = area.y + (area.h - w * 1.6) / 2;
+    Object.assign($('rest').style, { left: `${left - area.x + w / 2}px`, top: `${deckY - area.y + w * 1.6 + 4}px` });
+    if (gathering) { cards.forEach((_, id) => put(id, left, deckY, w, 30)); return; }
+    g.field.forEach((id, i) => { if (id !== null) put(id, ...spot(i), w, 40); });
+    g.deck.forEach((id, i) => { const n = Math.min(4, g.deck.length - 1 - i); put(id, left + n * 0.7, deckY - n * 1.2, w, 30 - Math.min(i, 29)); });
+    // 手札
+    const mine = box($('hand0'));
+    const handW = (mine.h - 14) / 1.6;
+    row(g.hands[0], mine.x, mine.y + 12, handW, mine.w, 100, (id) => (id === picked ? 12 : 0));
+    const theirs = box($('hand1'));
+    row(g.hands[1], theirs.x, theirs.y, theirs.h / 1.6, theirs.w, 60, () => 0, -4, 1);
+    // 取り札
+    [0, 1].forEach((who) => groupsOf(g.taken[who]).forEach((ids, i) => {
+      const area = box($('taken' + who).children[i]);
+      row(ids, area.x, area.y + 18, (area.h - 18) / 1.6, area.w, 10, () => 0, 3, 0);
+    }));
+    if (g.open !== null) put(g.open, left + w * 0.24, deckY - w * 0.34, w * 1.1, 220);
+    if (landing) {
+      const at = g.field.indexOf(landing.on);
+      if (at >= 0) { const [x, y] = spot(at); put(landing.id, x + w * 0.16, y + w * 0.2, w, 230); }
+    }
+    // 合う札がないときに、置く場所を示す
+    const old = board.querySelector('.slot');
+    if (old) old.remove();
+    if (picked !== null && !matches(g, picked).length) {
+      const empty = g.field.indexOf(null);
+      if (empty >= 0) {
+        const [x, y] = spot(empty);
+        const slot = document.createElement('button');
+        slot.type = 'button';
+        slot.className = 'slot';
+        slot.textContent = 'ここに置く';
+        slot.style.cssText = `left:${x}px;top:${y}px;width:${w}px;height:${w * 1.6}px`;
+        slot.addEventListener('click', () => playMine(picked));
+        board.appendChild(slot);
+      }
+    }
+  }
+
+  const listNames = (ids) => ids.map((id) => CARDS[id].name).join('、');
+  // いま押せる場札
+  function targetsNow() {
+    if (!ready) return [];
+    return g.phase === 'pick' ? matches(g, g.open) : picked !== null ? matches(g, picked) : [];
+  }
+  function render(still = false) {
+    if (still) board.classList.add('is-still');
+    const myTurn = ready && g.phase === 'play';
+    const targets = targetsNow();
+    const where = new Map();
+    g.hands[0].forEach((id) => where.set(id, 'mine'));
+    g.hands[1].forEach((id) => where.set(id, 'theirs'));
+    g.deck.forEach((id) => where.set(id, 'deck'));
+    g.field.forEach((id) => { if (id !== null) where.set(id, 'field'); });
+    cards.forEach((card, id) => {
+      const at = gathering ? 'deck' : where.get(id);
+      const target = targets.includes(id);
+      const able = settings.marks && myTurn && picked === null && at === 'mine' && matches(g, id).length > 0;
+      card.classList.toggle('is-back', (at === 'theirs' || at === 'deck') && id !== shown);
+      card.classList.toggle('is-picked', id === picked);
+      card.classList.toggle('is-target', target);
+      card.classList.toggle('is-able', able);
+      card.classList.toggle('is-dim', at === 'field' && targets.length > 0 && !target);
+      card.disabled = !((myTurn && at === 'mine') || target);
+      card.setAttribute('aria-label', card.disabled ? '' : at === 'mine' ? `手札 ${id === picked ? '選択中 ' : ''}${id / 4 + 1 | 0}月 ${CARDS[id].name}${matches(g, id).length ? '（取れる）' : ''}` : `場の札 ${CARDS[id].name}を取る`);
+      card.setAttribute('aria-hidden', String(card.disabled));
+    });
+    $('month').innerHTML = `${KANJI[g.month - 1]}月<small>全${g.months}か月</small>`;
+    [0, 1].forEach((who) => {
+      $('score' + who).textContent = g.score[who];
+      groupsOf(g.taken[who]).forEach((ids, i) => { $('taken' + who).children[i].querySelector('b').textContent = i === 3 ? kasuOf(g.taken[who]).length : ids.length; });
+    });
+    $('name1').textContent = `相手（${LEVELS[g.level]}）${g.dealer ? '　親' : ''}${g.koi[1] ? '　こいこい中' : ''}`;
+    $('rest').textContent = `残り${g.deck.length}`;
+    $('field').setAttribute('aria-label', `場の札 ${listNames(g.field.filter((id) => id !== null))}`);
+    // できた役と、近い役
+    const steps = progress(g.taken[0], g.taken[1]);
+    const near = steps.filter((s) => !s.dead && s.have > 0 && s.have < s.need).sort((a, b) => (a.need - a.have) - (b.need - b.have));
+    const done = judge(g.taken[0]).map((y) => `<b>${YAKU[y.key].name}</b>`);
+    $('near').innerHTML = `<span>${[...done, ...near.slice(0, done.length ? 1 : 2).map((s) => `${s.name} あと${s.need - s.have}枚`)].join('　') || 'まだ役に近い札はありません'}</span><u>役の進み具合</u>`;
+    $('noteBody').innerHTML = stepsHtml();
+    place();
+    if (still) { board.getBoundingClientRect(); requestAnimationFrame(() => board.classList.remove('is-still')); }
+  }
+  function stepsHtml() {
+    const rows = (who) => `<ul class="steps">${progress(g.taken[who], g.taken[1 - who]).map((s) => {
+      const state = s.have >= s.need ? 'is-done' : s.dead ? 'is-dead' : '';
+      return `<li class="step ${state}"><span>${s.name}</span><i style="--rate:${Math.min(100, s.have / s.need * 100)}%"></i><span>${state === 'is-dead' ? '作れない' : `${s.have}/${s.need}`}</span></li>`;
+    }).join('')}</ul>`;
+    return `<h3>あなた</h3>${rows(0)}<h3>相手</h3>${rows(1)}`;
+  }
+
+  /* ========== 進行役 ========== */
+  const sheet = $('sheet');
+  const ask = $('ask');
+  const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+  // 演出の待ち時間。説明などを開いている間は進めない
+  async function wait(ms) {
+    await sleep(ms * (settings.fast ? 0.5 : 1));
+    while (sheet.open) await sleep(120);
+  }
+  const guide = (text) => { $('guide').textContent = text; };
+  const say = (text) => { $('live').textContent = text; };
+  async function shout(text) {
+    const call = $('call');
+    call.innerHTML = `<span>${text}</span>`;
+    call.classList.add('is-on');
+    await wait(1100);
+    call.classList.remove('is-on');
+  }
+
+  // 札を場に出す。合う札があれば、重ねてから取る。途中で画面を離れたら false
+  async function throwCard(id, target, commit) {
+    const my = runNo;
+    const same = matches(g, id);
+    const who = g.turn === 0 ? 'あなた' : '相手';
+    ready = false;
+    $('hint').disabled = true;
+    picked = null;
+    shown = id;
+    if (same.length) {
+      landing = { id, on: target ?? same[0] };
+      render();
+      await wait(400);
+      if (my !== runNo) return false;
+      sounds.put();
+      await wait(230);
+      if (my !== runNo) return false;
+    }
+    const got = commit();
+    landing = null;
+    render();
+    if (got.length) { sounds.take(); say(`${who}: ${CARDS[id].name}で、${listNames(got.slice(1))}を取りました`); } else say(`${who}: ${CARDS[id].name}を場に置きました`);
+    await wait(400);
+    if (my !== runNo) return false;
+    if (!got.length) sounds.put();
+    shown = null;
+    return true;
+  }
+
+  // g.phase を見て、人が選ぶ番になるまで進める
+  async function run() {
+    const my = ++runNo;
+    while (my === runNo) {
+      const cpu = g.turn === 1;
+      ready = !cpu && (g.phase === 'play' || g.phase === 'pick');
+      save('game', g);
+      render();
+      const ended = g.phase === 'monthEnd' || g.phase === 'gameEnd';
+      $('hint').disabled = !ended && (cpu || !['play', 'pick', 'decide'].includes(g.phase));
+      $('hint').textContent = ended ? '結果' : g.phase === 'decide' && !cpu ? '選ぶ' : 'おすすめ';
+      if (g.phase === 'play') {
+        if (!cpu) {
+          guide(g.koi[1] ? 'あなたの番です（相手はこいこい中）' : g.koi[0] ? 'あなたの番です（こいこい中）' : 'あなたの番です。手札を1枚選んでください');
+          focusCard();
+          return;
+        }
+        guide('相手の番です');
+        await wait(650);
+        if (my !== runNo) return;
+        const choice = thinkPlay(viewOf(g, 1));
+        await throwCard(choice.id, choice.target, () => playHand(g, choice.id, choice.target));
+      } else if (g.phase === 'draw') {
+        guide(cpu ? '相手が山札をめくります' : '山札をめくります');
+        turnUp(g);
+        sounds.flip();
+        render();
+        await wait(620);
+      } else if (g.phase === 'settle' || (g.phase === 'pick' && cpu)) {
+        const target = g.phase === 'pick' ? thinkPick(viewOf(g, 1)) : undefined;
+        await throwCard(g.open, target, () => settle(g, target));
+      } else if (g.phase === 'pick') {
+        guide(`めくった「${CARDS[g.open].name}」で取る札を選んでください`);
+        focusCard();
+        return;
+      } else if (g.phase === 'decide') {
+        sounds.yaku();
+        if (!cpu) { askKoikoi(); return; }
+        guide('相手に役ができました');
+        await wait(700);
+        if (my !== runNo) return;
+        if (thinkKoikoi(viewOf(g, 1))) {
+          sounds.koikoi();
+          await shout('こいこい');
+          if (my !== runNo) return;
+          callKoikoi(g);
+        } else callAgari(g);
+      } else if (g.phase === 'monthEnd') { showMonth(); return; } else { showGame(); return; }
+    }
+  }
+
+  async function playMine(id, target) {
+    if (!ready) return;
+    if (await throwCard(id, target, () => playHand(g, id, target))) run();
+  }
+  // 出した札は押せなくなって印が消えるので、次に選べる札へ移す
+  function focusCard() {
+    if (byKey && document.activeElement === document.body) cards.find((card) => !card.disabled)?.focus();
+  }
+  function onCard(id) {
+    if (!ready) return;
+    if (g.phase === 'pick') { throwCard(g.open, id, () => settle(g, id)).then((done) => { if (done) run(); }); return; }
+    if (picked !== null && !g.hands[0].includes(id)) { playMine(picked, id); return; }
+    const same = matches(g, id);
+    if (picked === id) {
+      // もう一度押したら出す。2枚のどちらを取るかは、場札で選んでもらう
+      if (same.length === 2) guide('場の光っている札から、取る方を選んでください'); else playMine(id);
+      return;
+    }
+    picked = id;
+    render();
+    guide(!same.length ? `「${CARDS[id].name}」に合う札はありません。もう一度押すと場に置きます` : same.length === 2 ? `「${CARDS[id].name}」で取る札を選んでください` : `「${CARDS[id].name}」で${same.length === 3 ? '3枚とも' : `「${CARDS[same[0]].name}」が`}取れます。もう一度押すと出します`);
+  }
+  board.addEventListener('click', (event) => {
+    const card = event.target.closest('.card');
+    if (card && !card.disabled) onCard(Number(card.dataset.id));
+  });
+  // 左右キーで、押せる札の間を移る
+  board.addEventListener('keydown', (event) => {
+    const move = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[event.key];
+    if (!move) return;
+    event.preventDefault();
+    const list = cards.filter((card) => !card.disabled);
+    const next = list[(list.indexOf(document.activeElement) + move + list.length) % list.length];
+    if (next) next.focus();
+  });
+  window.addEventListener('resize', () => { if (g && !table.hidden) render(true); });
+
+
+  /* ========== 選ぶ・結果を見る ========== */
+  function openAsk(html, onClick) {
+    $('askBody').innerHTML = html;
+    $('askBody').onclick = (event) => { const button = event.target.closest('[data-do]'); if (button) onClick(button.dataset.do, button); };
+    $('askBody').querySelector('h2').id = 'askTitle';
+    if (!ask.open) ask.showModal();
+    ask.scrollTop = 0;
+  }
+  const yakuRows = (list) => list.map((y) => `<div class="yaku"><p class="yaku__head"><b>${YAKU[y.key].name}</b><span></span><span>${y.pt}文</span></p>${imgs(y.ids)}</div>`).join('');
+  const bill = (rows, total) => `<table class="bill">${rows.map(([name, value]) => `<tr><th scope="row">${name}</th><td>${value}</td></tr>`).join('')}<tr class="is-total"><th scope="row">${total[0]}</th><td>${total[1]}</td></tr></table>`;
+  const billRows = (base, koiBy) => [['役の合計', `${base}文`], ...(base >= 7 ? [['7文以上', '2倍']] : []), ...(koiBy ? [[`${koiBy}がこいこい中`, '2倍']] : [])];
+
+  function askKoikoi() {
+    const list = judge(g.taken[0]);
+    const base = sumOf(list);
+    const pts = withBonus(base, g.koi[1] > 0);
+    const danger = progress(g.taken[1], g.taken[0]).filter((s) => !s.dead && s.need - s.have === 1).map((s) => s.name);
+    guide('役ができました。「選ぶ」を押すと、勝負かこいこいを選べます');
+    openAsk(`<h2>役ができました</h2>${yakuRows(list)}${bill(billRows(base, g.koi[1] > 0 && '相手'), ['いま上がると', `${pts}文`])}
+      <p class="sub">${danger.length ? `相手は「${danger.join('」「')}」まであと1枚です。` : '相手に、あと1枚の役はありません。'}手札は残り${g.hands[0].length}枚です。</p>
+      <div class="foot"><p id="askHint" aria-live="polite"></p><div class="pair"><button type="button" class="btn" data-do="koikoi">こいこい<small>続けてねらう</small></button><button type="button" class="btn btn--main" data-do="agari">勝負<small>${pts}文で上がる</small></button>
+      <button type="button" class="link" data-do="peek">盤面を見る</button><button type="button" class="link" data-do="hint">おすすめ</button></div></div>`, async (what) => {
+      if (g.phase !== 'decide' || g.turn !== 0) return;
+      if (what === 'peek') { ask.close(); return; }
+      if (what === 'hint') { $('askHint').textContent = thinkKoikoi(viewOf(g, 0), 2) ? 'おすすめは「こいこい」。続けた方が、平均すると文数が増えそうです。' : 'おすすめは「勝負」。続けても、平均すると今より良くなりにくそうです。'; return; }
+      const my = ++runNo;
+      $('hint').disabled = true;
+      if (what === 'koikoi') { callKoikoi(g); sounds.koikoi(); } else { callAgari(g); drum(0.7); }
+      save('game', g);
+      ask.close();
+      await shout(what === 'koikoi' ? 'こいこい' : '勝負');
+      if (my === runNo) run();
+    });
+  }
+
+  // 月の終わり。成績に数えるのは1回だけ
+  function showMonth() {
+    const { winner, lucky, base, rivalKoi, pts } = g.result;
+    const month = `${KANJI[g.month - 1]}月`;
+    if (g.counted !== g.month) {
+      g.counted = g.month;
+      if (winner === 0) {
+        stats.bestMonth = Math.max(stats.bestMonth, pts);
+        g.result.yaku.forEach(({ key }) => { stats.yaku[key] = (stats.yaku[key] || 0) + 1; });
+      }
+      save('stats', stats);
+      save('game', g);
+      sounds[winner === 0 ? 'win' : winner === 1 ? 'lose' : 'even']();
+    }
+    guide(winner < 0 ? `${month}は流れました` : `${month}は${winner ? '相手' : 'あなた'}の勝ちです`);
+    const name = winner ? '相手' : 'あなた';
+    const head = `<div class="won"><h2>${month}は${name}の勝ち</h2><p><b>${pts}</b>文</p></div>`;
+    const body = winner < 0
+      ? `<h2>${month}は流れ</h2><p>${lucky ? '2人とも手役だったので、引き分けです。' : 'だれも上がらずに、手札がなくなりました。'}どちらも0文で、親を交代します。</p>`
+      : lucky
+        ? `${head}<p>配られた手札が「${lucky}」でした。${lucky === '手四' ? '同じ月の札が4枚' : '同じ月の2枚組が4組'}そろうと、その場で6文もらえます。</p>${imgs(g.hands[winner])}`
+        : `${head}${yakuRows(judge(g.taken[winner]))}${bill(billRows(base, rivalKoi && (winner ? 'あなた' : '相手')), [`${name}に`, `${pts}文`])}`;
+    const last = g.month === g.months;
+    openAsk(`${body}<p class="total">ここまで　あなた <b>${g.score[0]}</b>文　相手 <b>${g.score[1]}</b>文</p>
+      <div class="foot stack"><button type="button" class="btn btn--main" data-do="next">${last ? '対局の結果を見る' : `${KANJI[g.month]}月へ進む`}</button><button type="button" class="link" data-do="peek">盤面を見る</button></div>`, (what) => {
+      if (what === 'peek') { ask.close(); return; }
+      if (g.phase !== 'monthEnd') return;
+      nextMonth(g);
+      save('game', g);
+      ask.close();
+      if (g.phase === 'gameEnd') run(); else dealOut();
+    });
+  }
+
+  const verdict = () => (g.score[0] > g.score[1] ? '勝ち' : g.score[0] < g.score[1] ? '負け' : '引き分け');
+  const bestMonth = () => g.log.filter((m) => m.winner === 0).sort((a, b) => b.pts - a.pts)[0];
+  const keysText = (m) => m.keys.map((key) => YAKU[key].name).join('・') || (m.winner < 0 ? '流れ' : '手役');
+  // 同じ配りで遊べるリンク。手元のファイルを開いているときは、PCの中の場所が入るので作らない
+  const dareLink = () => (/^https?:$/.test(location.protocol) ? `${location.origin}${location.pathname}?d=${g.seed.toString(36)}&m=${g.months}&c=${g.level}&s=${g.score[0]}` : '');
+  function shareText() {
+    const top = bestMonth();
+    return [`花札こいこい（${g.months}か月・${LEVELS[g.level]}）`, `あなた${g.score[0]}文、相手${g.score[1]}文で${verdict()}！`, top ? `いちばん大きい上がりは ${keysText(top)} ${top.pts}文` : '', dareLink() ? `同じ配りで勝負: ${dareLink()}` : '', '#100日チャレンジ'].filter(Boolean).join('\n');
+  }
+
+  function showGame() {
+    const [mine, theirs] = g.score;
+    if (!g.closed) {
+      g.closed = true;
+      stats[mine > theirs ? 'win' : mine < theirs ? 'lose' : 'even']++;
+      if (mine !== theirs) stats.streak = mine > theirs ? stats.streak + 1 : 0;
+      stats.bestStreak = Math.max(stats.bestStreak, stats.streak);
+      stats.best = Math.max(stats.best, mine);
+      save('stats', stats);
+      save('game', g);
+      sounds[mine > theirs ? 'win' : mine < theirs ? 'lose' : 'even']();
+    }
+    guide(`対局が終わりました。${verdict()}です`);
+    const dare = Number.isInteger(g.dare) ? `<p>挑戦状の${g.dare}文に、${mine > g.dare ? `${mine - g.dare}文差で勝ちました。` : mine === g.dare ? 'ぴったり並びました。' : `${g.dare - mine}文とどきませんでした。`}</p>` : '';
+    openAsk(`<h2>${mine > theirs ? 'あなたの勝ち' : mine < theirs ? '相手の勝ち' : '引き分け'}</h2>
+      <p class="versus"><span>あなた<b>${mine}</b>文</span><span>相手<b>${theirs}</b>文</span></p>${dare}
+      <table class="bill"><thead><tr><th scope="col">月</th><th scope="col">役</th><td>あなた</td><td>相手</td></tr></thead><tbody>${g.log.map((m, i) => `<tr><th scope="row">${KANJI[i]}月</th><th>${keysText(m).replace(/[^・]+・?/g, '<span>$&</span>')}</th><td>${m.winner === 0 ? m.pts : ''}</td><td>${m.winner === 1 ? m.pts : ''}</td></tr>`).join('')}</tbody></table>
+      <div class="stack"><div class="pair"><button type="button" class="btn" data-do="copy">結果をコピー</button><button type="button" class="btn" data-do="picture">画像にする</button></div>
+      ${navigator.share ? '<button type="button" class="btn" data-do="share">共有する</button>' : ''}<p class="sub" id="askHint" aria-live="polite">${dareLink() ? 'コピーした文には、同じ配りで遊べるリンクが入ります。' : ''}</p><div id="extra"></div></div>
+      <div class="foot stack"><button type="button" class="btn btn--main" data-do="again">もう一局</button><button type="button" class="link" data-do="title">最初の画面へ</button></div>`, async (what, button) => {
+      if (what === 'again') { ask.close(); begin(g.months, g.level); }
+      if (what === 'title') { ask.close(); showTitle(); }
+      if (what === 'share') navigator.share({ text: shareText() }).catch(() => { /* 共有をやめただけ */ });
+      if (what === 'copy') {
+        try { await navigator.clipboard.writeText(shareText()); $('askHint').textContent = 'コピーしました。'; } catch {
+          $('extra').innerHTML = '<textarea class="copy" rows="6" readonly aria-label="結果の文"></textarea>';
+          $('extra').firstChild.value = shareText();
+          $('extra').firstChild.select();
+          $('askHint').textContent = '自動でコピーできませんでした。下の文を選んでコピーしてください。';
+        }
+      }
+      if (what === 'picture') {
+        button.disabled = true;
+        const url = (await drawPicture()).toDataURL('image/png');
+        if ($('extra')) $('extra').innerHTML = `<img class="shot" src="${url}" alt="対局の結果の画像"><a class="btn save" href="${url}" download="koikoi-${g.score[0]}-${g.score[1]}.png">画像を保存</a>`;
+        button.disabled = false;
+      }
+    });
+  }
+
+  // 結果の画像（1200×675）
+  async function drawPicture() {
+    const W = 1200, H = 675;
+    const canvas = document.createElement('canvas');
+    canvas.width = W; canvas.height = H;
+    const c = canvas.getContext('2d');
+    const text = (words, x, y, size, serif, align = 'left', color = '#fff') => {
+      c.font = `700 ${size}px ${serif ? '"Hiragino Mincho ProN", "Yu Mincho", serif' : '"Hiragino Kaku Gothic ProN", "Yu Gothic", Meiryo, sans-serif'}`;
+      c.fillStyle = color; c.textAlign = align; c.fillText(words, x, y);
+    };
+    c.fillStyle = '#c6c59a'; c.fillRect(0, 0, W, H);
+    c.fillStyle = 'rgba(74, 72, 38, 0.16)';
+    for (let y = 0; y < H; y += 8) c.fillRect(0, y, W, 1.5);
+    c.fillStyle = '#223458'; c.beginPath();
+    if (c.roundRect) c.roundRect(40, 36, W - 80, H - 72, 46); else c.rect(40, 36, W - 80, H - 72);
+    c.fill();
+    [...'花札こいこい'].forEach((letter, i) => text(letter, 1058, 142 + i * 88, 78, true, 'center'));
+    text(`${g.months}か月　${LEVELS[g.level]}相手に${verdict()}`, 96, 126, 34, false);
+    text(`${g.score[0]}文`, 96, 252, 112, true);
+    text(`相手 ${g.score[1]}文`, 104 + c.measureText(`${g.score[0]}文`).width + 28, 252, 40, false);
+    const top = bestMonth();
+    const ids = top ? top.ids.slice(0, 10) : [0, 8, 28, 40, 44];
+    text(top ? `いちばん大きい上がり　${keysText(top)}　${top.pts}文` : '次こそは', 96, 326, 27, false);
+    const w = 142, step = ids.length > 1 ? Math.min(w + 12, (850 - w) / (ids.length - 1)) : 0;
+    for (const [i, id] of ids.entries()) {
+      const picture = new Image();
+      picture.src = PICTURES[id];
+      await picture.decode();
+      c.drawImage(picture, 96 + step * i, 360, w, w * 1.6);
+    }
+    return canvas;
+  }
+
+  /* ========== おすすめ ========== */
+  function reasonOf({ got }) {
+    if (!got.length) return '取れる札がないので、惜しくない札を置きます';
+    const before = g.taken[0], after = [...before, ...got], old = judge(before);
+    const made = judge(after).filter((y) => !old.some((o) => o.key === y.key && o.pt >= y.pt)).map((y) => YAKU[y.key].name);
+    if (made.length) return `「${made.join('」「')}」ができます`;
+    const blocked = progress(g.taken[1], after);
+    const stop = progress(g.taken[1], before).find((s, i) => !s.dead && s.need - s.have === 1 && blocked[i].dead);
+    if (stop) return `相手の「${stop.name}」を止められます`;
+    const now = progress(before, g.taken[1]);
+    const next = progress(after, g.taken[1]).find((s, i) => !s.dead && s.name === now[i].name && s.have > now[i].have);
+    return next ? `「${next.name}」に近づきます` : 'いまの手札では、いちばん得になりそうです';
+  }
+  $('hint').addEventListener('click', () => {
+    if (g.phase === 'monthEnd') showMonth();
+    if (g.phase === 'gameEnd') showGame();
+    if (g.phase === 'decide') askKoikoi();
+    if (!ready) return;
+    if (g.phase === 'pick') guide(`おすすめは「${CARDS[thinkPick(viewOf(g, 0), 2)].name}」です`);
+    if (g.phase === 'play') {
+      const choice = thinkPlay(viewOf(g, 0), 2);
+      picked = choice.id;
+      render();
+      guide(`おすすめは「${CARDS[choice.id].name}」${choice.got.length === 2 ? `で「${CARDS[choice.target].name}」` : ''}。${reasonOf(choice)}`);
+    }
+  });
+
+  /* ========== 説明・図鑑・成績・設定 ========== */
+  const EXAMPLES = { goko: [0, 8, 28, 40, 44], shiko: [0, 8, 28, 44], ameshiko: [0, 8, 28, 40], sanko: [0, 8, 28], hanami: [8, 32], tsukimi: [28, 32], inoshikacho: INOSHIKACHO, akatan: AKATAN, aotan: AOTAN, tane: [4, 12, 16, 29, 41], tan: [13, 17, 25, 42, 1], kasu: [2, 3, 6, 7, 10, 11, 14, 15, 18, 19] };
+  // 図鑑のひとこと。Wikipedia「花札」で確かめたことだけを書いた
+  const NOTES = {
+    1: '短冊の文字は「あかよろし」です。', 5: '短冊の文字は「あかよろし」です。松の短冊と同じ言葉です。', 9: '短冊の文字は「みよしの」です。',
+    16: 'この花は、杜若（かきつばた）と呼ばれることもあります。', 40: '昔は、ここに斧定九郎という芝居の人物が描かれていました。1886年に前田喜兵衛が小野道風へ描きかえたとされます。',
+    44: '韓国の花闘（ファトゥ）では、桐が11月、柳が12月と、日本と入れかわっています。', 32: 'タネ札ですが、このアプリではカス札としても数えます。'
+  };
+  const TOGGLES = [['sound', '音を出す'], ['fast', '速く進める'], ['numbers', '札に月の数字をつける'], ['marks', '取れる手札に印をつける']];
+  const togglesHtml = () => TOGGLES.map(([key, name]) => `<label class="toggle">${name}<input type="checkbox" data-set="${key}"${settings[key] ? ' checked' : ''}></label>`).join('');
+  const PANELS = {
+    guide: () => `<h2>遊び方</h2><p>同じ月の札を合わせて取り、取った札で役を作ります。先に役を作って上がった人が、その月の文数（点）をもらいます。</p>
+      <h3>自分の番にすること</h3><ol><li>手札を1枚出します。場に同じ月の札があれば、2枚とも自分のものです。なければ場に置きます。</li><li>山札を1枚めくります。同じように、合えば取り、合わなければ場に置きます。</li><li>役ができたら「勝負」か「こいこい」を選びます。できていなければ、相手の番です。</li></ol>
+      <h3>勝負とこいこい</h3><p>「勝負」は、その場で上がって文数をもらうこと。「こいこい」は、もっと大きな役をねらって続けることです。こいこいのあと、先に相手が上がると、自分は0文で、相手の文数が2倍になります。</p>
+      <h3>文数が増えるとき</h3><ul><li>役の合計が7文以上なら2倍</li><li>相手がこいこいしたあとに上がると2倍。両方なら4倍</li></ul>
+      <h3>札の出し方</h3><p>手札を押すと持ち上がり、取れる場札が光ります。光った札か、同じ手札をもう一度押すと出します。キーボードでは、左右キーで札を選び、Enterで出します。</p>
+      <h3>細かい決まり</h3><ul><li>最初に1枚ずつめくり、月の早い方が親（先手）です。次の月からは、勝った方が親になります。</li><li>だれも上がらずに手札がなくなると「流れ」です。どちらも0文で、親を交代します。</li><li>場に同じ月が3枚あるときは、4枚目を出した人が全部取ります。</li><li>配られた手札に同じ月が4枚（手四）、または同じ月の2枚組が4組（くっつき）あると、その場で6文もらえます。</li><li>「菊に盃」は、タネにもカスにも数えます。</li><li>光の役は、いちばん大きい1つだけを数えます。</li><li>猪鹿蝶・赤短・青短に、ほかの札を足す加点はありません。地域や店によって決まりが違います。</li></ul>
+      <p class="sub">決まりは、任天堂の<a href="https://www.nintendo.com/jp/others/hanafuda_kabufuda/howtoplay/koikoi/index.html" target="_blank" rel="noopener">花札の遊びかた（こいこい）</a>を基準にしました。</p>`,
+    yaku: () => `<h2>役の一覧</h2><p class="sub">絵は組み合わせの例です。</p>${Object.entries(YAKU).map(([key, y]) => `<div class="yaku"><p class="yaku__head"><b>${y.name}</b><span class="sub">${y.need}</span><span>${y.pt}文${['tane', 'tan', 'kasu'].includes(key) ? '〜' : ''}</span></p>${imgs(EXAMPLES[key])}</div>`).join('')}`,
+    zukan: () => `<h2>札の図鑑</h2><p class="sub">12か月に4枚ずつ、全部で48枚です。札を押すと大きく見られます。</p><div class="zukan">${PLANTS.map((plant, m) => `<p>${KANJI[m]}月<br>${plant}</p>${[0, 1, 2, 3].map((k) => `<button type="button" data-panel="card" data-card="${m * 4 + k}">${img(m * 4 + k)}</button>`).join('')}`).join('')}</div>`,
+    card: (id) => {
+      const { name, month, kind } = CARDS[id];
+      const uses = Object.keys(YAKU).filter((key) => (key === 'tane' ? kind === 't' : key === 'tan' ? kind === 's' : key === 'kasu' ? kasuOf([id]).length : ['goko', 'shiko', 'ameshiko', 'sanko'].includes(key) ? kind === 'h' && (id !== MICHIKAZE || key === 'goko' || key === 'ameshiko') : EXAMPLES[key].includes(id)));
+      return `<h2>${name}</h2><div class="big">${img(id)}<div><p>${KANJI[month]}月（${PLANTS[month]}）の${KIND_NAME[kind]}札</p><h3>使う役</h3><p>${uses.map((key) => YAKU[key].name).join('、')}</p>${NOTES[id] ? `<h3>ひとこと</h3><p>${NOTES[id]}</p>` : ''}</div></div><button type="button" class="link" data-panel="zukan">図鑑へ戻る</button>`;
+    },
+    progress: () => `<h2>役の進み具合</h2>${stepsHtml()}`,
+    record: () => {
+      const games = stats.win + stats.lose + stats.even;
+      if (!games && !stats.bestMonth) return '<h2>成績</h2><p>まだ記録がありません。1局終えると、ここに勝ち負けと、作った役が残ります。</p>';
+      const made = Object.keys(YAKU).filter((key) => stats.yaku[key]);
+      return `<h2>成績</h2><div class="record"><div>対局<b>${games}局</b></div><div>勝ち・負け・分け<b>${stats.win}・${stats.lose}・${stats.even}</b></div><div>勝率<b>${games ? Math.round(stats.win / games * 100) : 0}%</b></div><div>連勝（最高）<b>${stats.streak}（${stats.bestStreak}）</b></div><div>1局の最高<b>${stats.best}文</b></div><div>1か月の最高<b>${stats.bestMonth}文</b></div></div>
+        <h3>上がった役</h3>${made.length ? `<table class="bill">${made.map((key) => `<tr><th scope="row">${YAKU[key].name}</th><td>${stats.yaku[key]}回</td></tr>`).join('')}</table>` : '<p>まだありません。</p>'}<button type="button" class="link" id="clear">成績を消す</button>`;
+    },
+    settings: () => `<h2>設定</h2>${togglesHtml()}`,
+    menu: () => `<h2>メニュー</h2>${togglesHtml()}<div class="pair"><button type="button" class="btn" data-panel="guide">遊び方</button><button type="button" class="btn" data-panel="yaku">役の一覧</button><button type="button" class="btn" data-panel="zukan">札の図鑑</button><button type="button" class="btn" data-panel="progress">役の進み具合</button></div><div class="stack"><button type="button" class="btn" id="quit">最初の画面へ</button><p class="sub">対局は1手ごとに保存しています。最初の画面の「つづきから」で再開できます。</p></div>`
+  };
+  let zukanTop = 0;
+  function openPanel(name, arg) {
+    if (name === 'card') zukanTop = sheet.scrollTop;
+    $('sheetBody').innerHTML = `${PANELS[name](arg)}<div class="foot stack"><button type="button" class="btn" id="close">閉じる</button></div>`;
+    $('sheetBody').querySelector('h2').id = 'sheetTitle';
+    if (!sheet.open) { zukanTop = 0; sheet.showModal(); }
+    sheet.scrollTop = name === 'zukan' ? zukanTop : 0;
+    if (name !== 'zukan') $('close').focus({ preventScroll: true });
+  }
+  document.addEventListener('click', (event) => {
+    const button = event.target.closest('[data-panel]');
+    if (button) openPanel(button.dataset.panel, Number(button.dataset.card));
+  });
+  sheet.addEventListener('click', (event) => {
+    if (event.target === sheet || event.target.id === 'close') sheet.close();
+    if (event.target.id === 'quit') { sheet.close(); showTitle(); }
+    if (event.target.id === 'clear') {
+      // 押しまちがいで消えないよう、2回押したら消す
+      if (event.target.dataset.sure) { stats = newStats(); forget('stats'); openPanel('record'); } else { event.target.dataset.sure = '1'; event.target.textContent = 'もう一度押すと、成績が消えます（元に戻せません）'; }
+    }
+  });
+  sheet.addEventListener('change', (event) => {
+    const key = event.target.dataset.set;
+    if (!key) return;
+    settings[key] = event.target.checked;
+    save('settings', settings);
+    applySettings();
+    if (key === 'sound') sounds.put();
+    if (g && !table.hidden) render();
+  });
+  function applySettings() {
+    document.documentElement.style.setProperty('--speed', settings.fast ? 0.5 : 1);
+    board.classList.toggle('has-numbers', settings.numbers);
+  }
+
+  /* ========== 始める ========== */
+  // 札を山札に集めてから配る
+  async function dealOut(first = false) {
+    const my = ++runNo;
+    ready = false;
+    gathering = true;
+    $('hint').disabled = true;
+    guide(`${g.dealer ? '相手' : 'あなた'}が親（先手）です`);
+    render(first);
+    await wait(first ? 200 : 480);
+    if (my !== runNo) return;
+    gathering = false;
+    sounds.deal();
+    shout(`${KANJI[g.month - 1]}月`);
+    [...g.hands[0], ...g.hands[1], ...g.field].filter((id) => id !== null).forEach((id, i) => cards[id].style.setProperty('--delay', `${i * (settings.fast ? 15 : 30)}ms`));
+    render();
+    await wait(1250);
+    cards.forEach((card) => card.style.removeProperty('--delay'));
+    if (my === runNo) run();
+  }
+  function showTable() {
+    $('title').hidden = true;
+    table.hidden = false;
+    window.scrollTo(0, 0);
+  }
+  // 親決め。番号が同じなら、めくる札も同じになる
+  function begin(months, level, seed = Math.floor(Math.random() * 4294967296), dare = null) {
+    const deck = newDeck(randomFrom(seed, 0));
+    const pair = [deck[0], deck.find((id) => id >> 2 !== deck[0] >> 2)];
+    const dealer = pair[0] < pair[1] ? 0 : 1;
+    const flip = (id, who) => `<div><p>${who}</p><span class="flip is-back"><span class="card__inner"><span class="card__face">${img(id, '')}</span><span class="card__face card__back"></span></span></span></div>`;
+    openAsk(`<h2>親決め</h2><p id="dealerText" aria-live="polite">1枚ずつめくり、月の早い方が親（先手）になります。</p><div class="pair pair--draw">${flip(pair[0], 'あなた')}${flip(pair[1], '相手')}</div><div class="foot stack"><button type="button" class="btn btn--main" data-do="open">めくる</button></div>`, (what, button) => {
+      if (what === 'open') {
+        $('askBody').querySelectorAll('.flip').forEach((card) => card.classList.remove('is-back'));
+        sounds.take();
+        $('dealerText').textContent = `${KANJI[pair[0] >> 2]}月と${KANJI[pair[1] >> 2]}月。月の早い${dealer ? '相手' : 'あなた'}が親です。`;
+        button.textContent = '札を配る';
+        button.dataset.do = 'deal';
+        return;
+      }
+      ask.close();
+      g = newGame(seed, months, level, dealer);
+      if (dare !== null) g.dare = dare;
+      save('game', g);
+      showTable();
+      dealOut(true);
+    });
+  }
+
+  // 挑戦リンク。外から来る値なので、形と範囲を確かめてから使う
+  function readDare() {
+    const q = new URLSearchParams(location.search);
+    const [d, m, c, s] = ['d', 'm', 'c', 's'].map((key) => q.get(key) || '');
+    const seed = /^[0-9a-z]{1,7}$/.test(d) ? parseInt(d, 36) : -1;
+    return seed >= 0 && seed <= 0xffffffff && ['3', '6', '12'].includes(m) && /^[012]$/.test(c) && /^\d{1,4}$/.test(s) ? { seed, months: Number(m), level: Number(c), score: Number(s) } : null;
+  }
+  function showTitle() {
+    runNo++;
+    picked = landing = shown = null;
+    gathering = ready = false;
+    table.hidden = true;
+    $('title').hidden = false;
+    const kept = load('game', isValidGame, null);
+    const ended = !!kept && kept.phase === 'gameEnd';
+    $('resume').hidden = !kept;
+    if (kept) $('resume').innerHTML = `${ended ? '前回の結果を見る' : 'つづきから'}<small>${ended ? '' : `${KANJI[kept.month - 1]}月　`}あなた${kept.score[0]}文　相手${kept.score[1]}文</small>`;
+    $('start').textContent = kept && !ended ? '新しくはじめる' : 'はじめる';
+    const dare = readDare();
+    $('resume').classList.toggle('btn--main', !ended && !dare);
+    $('start').classList.toggle('btn--main', !dare && (!kept || ended));
+    $('dare').hidden = !dare;
+    if (dare) $('dareText').textContent = `挑戦状が届いています。${dare.months}か月、${LEVELS[dare.level]}相手で${dare.score}文。同じ配りで超えられるでしょうか。`;
+  }
+  $('resume').addEventListener('click', () => {
+    g = load('game', isValidGame, null);
+    if (!g) { showTitle(); return; }
+    showTable();
+    render(true);
+    run();
+  });
+  $('setup').addEventListener('submit', (event) => {
+    event.preventDefault();
+    const form = new FormData(event.target);
+    settings.months = Number(form.get('months'));
+    settings.level = Number(form.get('level'));
+    save('settings', settings);
+    begin(settings.months, settings.level);
+  });
+  $('dareStart').addEventListener('click', () => {
+    const dare = readDare();
+    if (!dare) return;
+    history.replaceState(null, '', location.pathname);
+    begin(dare.months, dare.level, dare.seed, dare.score);
+  });
+
+  // 音は、最初に押したときに使えるようにする（iPhoneは、指を置いただけでは許可されない）
+  ['click', 'keydown'].forEach((type) => document.addEventListener(type, wakeAudio, true));
+  // キーボードで遊んでいる人には、選べる札へ印を移す
+  ['pointerdown', 'keydown'].forEach((type) => document.addEventListener(type, () => { byKey = type === 'keydown'; }, true));
+
+  $('fan').innerHTML = [44, 28, 0, 8, 40].map((id, i) => `<img src="${PICTURES[id]}" alt="" style="--deg:${(i - 2) * 15}deg">`).join('');
+  $('setup').elements.months.value = settings.months;
+  $('setup').elements.level.value = settings.level;
+  applySettings();
+  showTitle();
+})();
+</script>
+</body>
+</html>
