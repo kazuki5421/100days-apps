@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>年越しカウントダウン</title>
+<style>
+  :root { --bg: #111a33; --fg: #f6efdc; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: "Hiragino Kaku Gothic ProN", "Yu Gothic", Meiryo, sans-serif;
+    background: var(--bg); color: var(--fg);
+    min-height: 100vh; min-height: 100dvh;
+    display: flex; align-items: center; justify-content: center;
+    padding: 24px 16px; text-align: center;
+  }
+  main { width: 100%; max-width: 640px; }
+  h1 { font-size: clamp(18px, 5vw, 26px); letter-spacing: 0.1em; margin-bottom: 24px; }
+  .units { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+  .unit { border: 1.5px solid var(--fg); border-radius: 10px; padding: 14px 0 10px; }
+  .unit__num { display: block; font-size: clamp(34px, 11vw, 80px); font-weight: 700; line-height: 1.1; font-variant-numeric: tabular-nums; }
+  .unit__label { font-size: 13px; opacity: 0.8; }
+  .is-tick { animation: tick 0.4s ease-out; }
+  @keyframes tick { from { opacity: 0.2; transform: translateY(-8px); } to { opacity: 1; transform: translateY(0); } }
+  .note { margin-top: 20px; font-size: 14px; opacity: 0.8; }
+  .greeting { font-size: clamp(28px, 9vw, 56px); font-weight: 700; line-height: 1.5; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<main>
+  <div id="countdown">
+    <h1>2027年まで あと</h1>
+    <div class="units" role="timer">
+      <div class="unit"><span class="unit__num" id="d">0</span><span class="unit__label">日</span></div>
+      <div class="unit"><span class="unit__num" id="h">00</span><span class="unit__label">時間</span></div>
+      <div class="unit"><span class="unit__num" id="m">00</span><span class="unit__label">分</span></div>
+      <div class="unit"><span class="unit__num" id="s">00</span><span class="unit__label">秒</span></div>
+    </div>
+    <p class="note">2027年1月1日 0:00（日本時間）まで</p>
+  </div>
+  <p class="greeting" id="greeting" hidden>あけまして<br>おめでとう<br>ございます</p>
+</main>
+<script>
+  // 端末のタイムゾーンに関係なく日本時間の元日0時を目標にする
+  const TARGET = Date.parse('2027-01-01T00:00:00+09:00');
+  const els = ['d', 'h', 'm', 's'].map((id) => document.getElementById(id));
+
+  function render() {
+    const left = TARGET - Date.now();
+    if (left <= 0) {
+      document.getElementById('countdown').hidden = true;
+      document.getElementById('greeting').hidden = false;
+      return;
+    }
+    // 端数は切り上げ（残り0.5秒を「0秒」と出さない）
+    const sec = Math.ceil(left / 1000);
+    const values = [
+      String(Math.floor(sec / 86400)),
+      ...[Math.floor(sec / 3600) % 24, Math.floor(sec / 60) % 60, sec % 60].map((n) => String(n).padStart(2, '0'))
+    ];
+    values.forEach((v, i) => {
+      if (els[i].textContent === v) return;
+      els[i].textContent = v;
+      els[i].classList.remove('is-tick');
+      void els[i].offsetWidth;
+      els[i].classList.add('is-tick');
+    });
+    // 次の秒の切り替わりに合わせて待つ（ずれを溜めない）
+    setTimeout(render, (left % 1000 || 1000) + 5);
+  }
+  render();
+</script>
+</body>
+</html>
