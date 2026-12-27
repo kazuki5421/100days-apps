@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>神経衰弱</title>
+<style>
+  :root { --bg: #f3f6f4; --fg: #1f5c46; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: "Hiragino Kaku Gothic ProN", "Yu Gothic", Meiryo, sans-serif; background: var(--bg); color: var(--fg); padding: 24px 16px; text-align: center; }
+  main { max-width: clamp(320px, calc((100vh - 230px) * 0.75), 440px); margin: 0 auto; }
+  h1 { font-size: 20px; margin-bottom: 12px; }
+  .info { display: flex; justify-content: center; gap: 24px; margin-bottom: 16px; font-variant-numeric: tabular-nums; }
+  .board { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+  .card { aspect-ratio: 3 / 4; border: none; background: none; perspective: 600px; cursor: pointer; touch-action: manipulation; }
+  .card__inner { display: block; position: relative; width: 100%; height: 100%; transform-style: preserve-3d; transition: transform 0.35s; }
+  .card.is-open .card__inner { transform: rotateY(180deg); }
+  .card__face { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; border-radius: 10px; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+  .card__back { background: var(--fg); color: #fff; font-size: 24px; }
+  .card__front { background: #fff; border: 2px solid var(--fg); font-size: clamp(28px, 10vw, 44px); transform: rotateY(180deg); }
+  .card.is-matched .card__front { background: #dcefe4; }
+  .clear { min-height: 1.8em; margin: 16px 0 8px; font-weight: 700; }
+  .restart { font: inherit; padding: 10px 24px; border: 1.5px solid var(--fg); border-radius: 999px; background: transparent; color: var(--fg); cursor: pointer; }
+</style>
+</head>
+<body>
+<main>
+  <h1>神経衰弱</h1>
+  <p class="info"><span>手数 <b id="moves">0</b></span><span>時間 <b id="time">0</b>秒</span></p>
+  <div class="board" id="board"></div>
+  <p class="clear" id="clear" aria-live="polite"></p>
+  <button type="button" class="restart" id="restart">最初からやり直す</button>
+</main>
+<script>
+  const PICTURES = ['🍎', '🐱', '🚗', '⭐', '🌸', '🐟', '🎈', '🍙'];
+  const board = document.getElementById('board');
+  let opened = [];
+  let moves = 0;
+  let matched = 0;
+  let startedAt = null;
+  let timer = null;
+  let hideTimer = null;
+
+  function shuffle(array) {
+    for (let i = array.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [array[i], array[j]] = [array[j], array[i]];
+    }
+    return array;
+  }
+
+  const seconds = () => Math.floor((Date.now() - startedAt) / 1000);
+
+  function start() {
+    clearInterval(timer);
+    clearTimeout(hideTimer);
+    opened = [];
+    moves = 0;
+    matched = 0;
+    startedAt = null;
+    document.getElementById('moves').textContent = '0';
+    document.getElementById('time').textContent = '0';
+    document.getElementById('clear').textContent = '';
+    board.textContent = '';
+    shuffle([...PICTURES, ...PICTURES]).forEach((picture, i) => {
+      const card = document.createElement('button');
+      card.type = 'button';
+      card.className = 'card';
+      card.dataset.picture = picture;
+      card.setAttribute('aria-label', `${i + 1}枚目（裏）`);
+      card.innerHTML = `<span class="card__inner" aria-hidden="true"><span class="card__face card__back">？</span><span class="card__face card__front">${picture}</span></span>`;
+      card.addEventListener('click', () => flip(card, i));
+      board.appendChild(card);
+    });
+  }
+
+  function flip(card, i) {
+    // 2枚めくっている間と、開いているカードは無視する
+    if (opened.length === 2 || card.classList.contains('is-open')) return;
+    if (startedAt === null) {
+      startedAt = Date.now();
+      timer = setInterval(() => { document.getElementById('time').textContent = seconds(); }, 200);
+    }
+    card.classList.add('is-open');
+    card.setAttribute('aria-label', `${i + 1}枚目 ${card.dataset.picture}`);
+    opened.push({ card, i });
+    if (opened.length < 2) return;
+
+    document.getElementById('moves').textContent = ++moves;
+    const [a, b] = opened;
+    if (a.card.dataset.picture === b.card.dataset.picture) {
+      a.card.classList.add('is-matched');
+      b.card.classList.add('is-matched');
+      opened = [];
+      if (++matched === PICTURES.length) {
+        clearInterval(timer);
+        document.getElementById('time').textContent = seconds();
+        document.getElementById('clear').textContent = `クリア！ ${moves}手・${seconds()}秒`;
+      }
+      return;
+    }
+    hideTimer = setTimeout(() => {
+      [a, b].forEach((o) => {
+        o.card.classList.remove('is-open');
+        o.card.setAttribute('aria-label', `${o.i + 1}枚目（裏）`);
+      });
+      opened = [];
+    }, 800);
+  }
+
+  document.getElementById('restart').addEventListener('click', start);
+  start();
+</script>
+</body>
+</html>
