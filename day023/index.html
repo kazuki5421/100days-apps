@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>タイピング速度測定</title>
+<style>
+  :root { --bg: #fbfbfd; --fg: #1d2433; --ok: #1b7f4b; --ng: #c62828; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: "Hiragino Kaku Gothic ProN", "Yu Gothic", Meiryo, sans-serif; background: var(--bg); color: var(--fg); padding: 24px 16px; }
+  main { max-width: 560px; margin: 0 auto; }
+  h1 { font-size: 20px; text-align: center; margin-bottom: 16px; }
+  .sentence { font-size: clamp(20px, 6vw, 28px); line-height: 1.7; padding: 16px; border: 1.5px solid var(--fg); border-radius: 12px; margin-bottom: 12px; user-select: none; }
+  .is-ok { color: var(--ok); }
+  .is-ng { color: #fff; background: var(--ng); }
+  textarea { width: 100%; font: inherit; font-size: 18px; padding: 12px; border: 1.5px solid var(--fg); border-radius: 12px; resize: none; }
+  textarea.is-wrong { border-color: var(--ng); background: #fdecec; }
+  .result { min-height: 3.4em; margin: 16px 0; text-align: center; line-height: 1.7; }
+  .result b { font-size: 32px; }
+  button { display: block; margin: 0 auto; font: inherit; padding: 12px 32px; border: none; border-radius: 999px; background: var(--fg); color: #fff; cursor: pointer; }
+</style>
+</head>
+<body>
+<main>
+  <h1>タイピング速度測定</h1>
+  <p class="sentence" id="sentence"></p>
+  <textarea id="input" rows="3" aria-label="入力欄" placeholder="上の文をそのまま入力" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"></textarea>
+  <p class="result" id="result" aria-live="polite">入力を始めると計測します</p>
+  <button type="button" id="next">次の文にする</button>
+</main>
+<script>
+  const SENTENCES = [
+    '今日はとてもいい天気です。',
+    '朝ごはんにおにぎりを食べた。',
+    '駅前の本屋で雑誌を買いました。',
+    '雨が上がって空に虹が出た。',
+    '週末は家族と公園へ行きます。',
+    '温かいお茶を飲んでひと休み。',
+    '毎日少しずつ続けることが大切だ。',
+    '来年の目標をノートに書いた。',
+    'ねこが窓の近くで昼寝をしている。',
+    '冬の夜は星がきれいに見える。'
+  ];
+  const sentenceEl = document.getElementById('sentence');
+  const input = document.getElementById('input');
+  const result = document.getElementById('result');
+  let target = '';
+  let startedAt = null;
+  let composing = false;
+  let done = false;
+
+  function next() {
+    const others = SENTENCES.filter((s) => s !== target);
+    target = others[Math.floor(Math.random() * others.length)];
+    sentenceEl.textContent = '';
+    Array.from(target).forEach((ch) => {
+      const span = document.createElement('span');
+      span.textContent = ch;
+      sentenceEl.appendChild(span);
+    });
+    input.value = '';
+    input.readOnly = false;
+    input.classList.remove('is-wrong');
+    result.textContent = '入力を始めると計測します';
+    startedAt = null;
+    composing = false;
+    done = false;
+  }
+
+  function begin() {
+    if (startedAt === null && !done) {
+      startedAt = performance.now();
+      result.textContent = '計測中…';
+    }
+  }
+
+  // 日本語変換の途中は判定しない（確定前の文字を誤りにしないため）
+  function judge() {
+    if (composing || done) return;
+    const typed = Array.from(input.value.replace(/\n/g, ''));
+    let wrong = typed.length > Array.from(target).length;
+    Array.from(sentenceEl.children).forEach((span, i) => {
+      const state = typed[i] === undefined ? '' : typed[i] === span.textContent ? 'is-ok' : 'is-ng';
+      span.className = state;
+      if (state === 'is-ng') wrong = true;
+    });
+    input.classList.toggle('is-wrong', wrong);
+    if (typed.join('') !== target || startedAt === null) return;
+
+    done = true;
+    input.readOnly = true;
+    const sec = Math.max((performance.now() - startedAt) / 1000, 0.1);
+    const speed = Math.round(Array.from(target).length / sec * 60);
+    result.innerHTML = `<b>${speed}</b> 文字/分<br>${Array.from(target).length}文字を${sec.toFixed(1)}秒で入力しました`;
+  }
+
+  input.addEventListener('compositionstart', () => { composing = true; begin(); });
+  input.addEventListener('compositionend', () => { composing = false; judge(); });
+  input.addEventListener('input', () => { begin(); judge(); });
+  // 貼り付け・ドロップでは計測できないようにする
+  ['paste', 'drop'].forEach((type) => input.addEventListener(type, (e) => e.preventDefault()));
+  document.getElementById('next').addEventListener('click', () => { next(); input.focus(); });
+  next();
+</script>
+</body>
+</html>
