@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>おみくじ改</title>
+<style>
+  :root { --bg: #faf9f6; --main: #c53d43; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: "Hiragino Kaku Gothic ProN", "Yu Gothic", Meiryo, sans-serif; background: var(--bg); color: var(--main); min-height: 100vh; min-height: 100dvh; display: flex; align-items: center; justify-content: center; padding: 24px 16px; text-align: center; }
+  main { width: 100%; max-width: 360px; }
+  h1 { font-size: 24px; letter-spacing: 0.2em; margin-bottom: 20px; }
+  .box { width: 130px; height: 170px; margin: 0 auto 20px; border: 3px solid var(--main); border-radius: 14px; display: flex; align-items: center; justify-content: center; writing-mode: vertical-rl; font-size: 24px; font-weight: 700; letter-spacing: 0.3em; position: relative; }
+  .box::before { content: ""; position: absolute; top: 12px; left: 50%; width: 18px; height: 18px; margin-left: -9px; border-radius: 50%; background: var(--main); }
+  .box.is-shaking { animation: shake 0.25s linear infinite; }
+  @keyframes shake { 0%, 100% { transform: rotate(0); } 25% { transform: rotate(-12deg); } 75% { transform: rotate(12deg); } }
+  .fortune { height: 1.6em; overflow: hidden; font-size: 56px; font-weight: 700; line-height: 1.6; }
+  .fortune.is-rolling { animation: roll 0.09s linear infinite; }
+  @keyframes roll { from { transform: translateY(-30%); opacity: 0.4; } to { transform: translateY(30%); opacity: 1; } }
+  .fortune.is-stop { animation: pop 0.4s ease-out; }
+  @keyframes pop { from { transform: scale(1.5); } to { transform: scale(1); } }
+  .comment { min-height: 3.4em; line-height: 1.7; margin: 8px 0 16px; white-space: pre-line; }
+  .draw { width: 100%; padding: 14px; font: inherit; font-weight: 700; border: 2px solid var(--main); border-radius: 8px; background: var(--main); color: var(--bg); cursor: pointer; touch-action: manipulation; }
+  .draw:disabled { opacity: 0.5; cursor: default; }
+  .sound { margin-top: 12px; font: inherit; font-size: 14px; padding: 8px 16px; border: 1px solid var(--main); border-radius: 999px; background: transparent; color: var(--main); cursor: pointer; }
+  canvas { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+  @media (prefers-reduced-motion: reduce) { .box.is-shaking, .fortune.is-rolling, .fortune.is-stop { animation: none; } }
+</style>
+</head>
+<body>
+<main>
+  <h1>おみくじ改</h1>
+  <div class="box" id="box" aria-hidden="true">御神籤</div>
+  <p class="fortune" id="fortune">？</p>
+  <p class="comment" id="comment" aria-live="polite">ボタンを押して引いてください。</p>
+  <button type="button" class="draw" id="draw">おみくじを引く</button>
+  <button type="button" class="sound" id="sound"></button>
+</main>
+<canvas id="confetti" aria-hidden="true"></canvas>
+<script>
+  const FORTUNES = [
+    { result: '大吉', comment: '最高の運気です。\nやりたいことを始めるなら今！' },
+    { result: '中吉', comment: '良い流れが来ています。\n丁寧な積み重ねが実を結びます。' },
+    { result: '小吉', comment: '小さな幸運が見つかる日。\n身の回りに目を向けてみて。' },
+    { result: '吉', comment: '穏やかに過ごせる一日。\nいつも通りのペースを大切に。' },
+    { result: '末吉', comment: '焦らず一歩ずつ。\n今は準備の時間です。' },
+    { result: '凶', comment: '無理は禁物。\n今日はゆっくり休みましょう。' }
+  ];
+  const SOUND_KEY = 'day024_sound';
+  const box = document.getElementById('box');
+  const fortuneEl = document.getElementById('fortune');
+  const commentEl = document.getElementById('comment');
+  const drawBtn = document.getElementById('draw');
+  const soundBtn = document.getElementById('sound');
+  const canvas = document.getElementById('confetti');
+  const ctx = canvas.getContext('2d');
+  const reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
+  // 保存を読めない環境でも、音ありで開けるようにする
+  function loadSoundOn() {
+    try { return localStorage.getItem(SOUND_KEY) !== 'off'; } catch (e) { return true; }
+  }
+  let soundOn = loadSoundOn();
+  let audio = null;
+  let frame = 0;
+
+  function updateSound() {
+    soundBtn.textContent = soundOn ? '🔊 音あり' : '🔇 音なし';
+    soundBtn.setAttribute('aria-pressed', String(soundOn));
+  }
+  soundBtn.addEventListener('click', () => {
+    soundOn = !soundOn;
+    try { localStorage.setItem(SOUND_KEY, soundOn ? 'on' : 'off'); } catch (e) { /* 保存できなくても切り替えは続ける */ }
+    updateSound();
+  });
+  updateSound();
+
+  // 効果音はWeb Audioで作る。delay秒後に短い音を鳴らす
+  function beep(freq, delay, length) {
+    if (!soundOn || !audio) return;
+    const osc = audio.createOscillator();
+    const gain = audio.createGain();
+    const at = audio.currentTime + delay;
+    osc.type = 'triangle';
+    osc.frequency.value = freq;
+    gain.gain.setValueAtTime(0.15, at);
+    gain.gain.exponentialRampToValueAtTime(0.001, at + length);
+    osc.connect(gain).connect(audio.destination);
+    osc.start(at);
+    osc.stop(at + length);
+  }
+
+  // 対応端末だけ振動させる
+  const vibrate = (pattern) => { if (navigator.vibrate) navigator.vibrate(pattern); };
+
+  function confetti() {
+    if (reduced.matches) return;
+    canvas.width = window.innerWidth;
+    canvas.height = window.innerHeight;
+    const colors = ['#c53d43', '#e8b323', '#2f8f6b', '#2f6fb5', '#e87fa8'];
+    const pieces = Array.from({ length: 120 }, () => ({
+      x: Math.random() * canvas.width,
+      y: -Math.random() * canvas.height,
+      v: 2 + Math.random() * 3,
+      size: 5 + Math.random() * 6,
+      spin: Math.random() * Math.PI,
+      color: colors[Math.floor(Math.random() * colors.length)]
+    }));
+    const startedAt = performance.now();
+    const step = (now) => {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      if (now - startedAt > 3500) return;
+      pieces.forEach((p) => {
+        p.y += p.v;
+        p.spin += 0.1;
+        ctx.fillStyle = p.color;
+        ctx.fillRect(p.x + Math.sin(p.spin) * 10, p.y, p.size, p.size * Math.abs(Math.cos(p.spin)) + 2);
+      });
+      frame = requestAnimationFrame(step);
+    };
+    frame = requestAnimationFrame(step);
+  }
+
+  drawBtn.addEventListener('click', () => {
+    drawBtn.disabled = true;   // 演出中の連打を防ぐ
+    cancelAnimationFrame(frame);
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    const Audio = window.AudioContext || window.webkitAudioContext;
+    if (!audio && Audio) audio = new Audio();
+    if (audio && audio.state === 'suspended') audio.resume();
+
+    const selected = FORTUNES[Math.floor(Math.random() * FORTUNES.length)];
+    commentEl.textContent = '引いています…';
+    fortuneEl.textContent = '？';
+    fortuneEl.classList.remove('is-stop');
+    box.classList.add('is-shaking');
+    vibrate([60, 60, 60, 60, 60]);
+    for (let i = 0; i < 8; i++) beep(220 + (i % 2) * 60, i * 0.12, 0.08);
+
+    // 箱を振る → 結果が回る → 止まる
+    setTimeout(() => {
+      box.classList.remove('is-shaking');
+      fortuneEl.classList.add('is-rolling');
+      let i = 0;
+      const roll = setInterval(() => {
+        fortuneEl.textContent = FORTUNES[i++ % FORTUNES.length].result;
+        beep(520, 0, 0.05);
+      }, 90);
+      setTimeout(() => {
+        clearInterval(roll);
+        fortuneEl.classList.remove('is-rolling');
+        fortuneEl.classList.add('is-stop');
+        fortuneEl.textContent = selected.result;
+        commentEl.textContent = selected.comment;
+        drawBtn.textContent = 'もう一度引く';
+        drawBtn.disabled = false;
+        if (selected.result === '大吉') {
+          [523, 659, 784, 1047].forEach((f, n) => beep(f, n * 0.12, 0.3));
+          vibrate([100, 50, 200]);
+          confetti();
+        } else {
+          beep(660, 0, 0.3);
+          vibrate(80);
+        }
+      }, 1200);
+    }, 1000);
+  });
+</script>
+</body>
+</html>
