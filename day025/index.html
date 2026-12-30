@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>今年のふりかえり</title>
+<style>
+  :root { --bg: #f6f4ef; --card: #ffffff; --ink: #2b2a28; --sub: #6f6b62; --main: #1f5f5b; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: "Hiragino Kaku Gothic ProN", "Yu Gothic", Meiryo, sans-serif; background: var(--bg); color: var(--ink); line-height: 1.7; padding: 24px 16px 40px; }
+  main { max-width: 560px; margin: 0 auto; }
+  h1 { font-size: clamp(20px, 6vw, 26px); color: var(--main); }
+  .lead { color: var(--sub); font-size: 14px; margin-bottom: 16px; }
+  .item { background: var(--card); border-radius: 10px; padding: 14px; margin-bottom: 12px; }
+  label { display: block; font-weight: 700; margin-bottom: 6px; }
+  textarea { width: 100%; min-height: 5em; resize: vertical; font: inherit; font-size: 16px; padding: 8px; border: 1px solid #cfcabd; border-radius: 6px; }
+  .count { text-align: right; font-size: 12px; color: var(--sub); }
+  .actions { display: flex; gap: 8px; }
+  button { font: inherit; font-weight: 700; padding: 12px; border: 2px solid var(--main); border-radius: 8px; background: var(--main); color: #fff; cursor: pointer; flex: 1; touch-action: manipulation; }
+  button.is-sub { background: transparent; color: var(--main); }
+  .status { min-height: 1.7em; margin-top: 8px; font-size: 14px; color: var(--main); text-align: center; }
+</style>
+</head>
+<body>
+<main>
+  <h1>今年のふりかえり</h1>
+  <p class="lead">5つの問いに答えるだけ。入力はこの端末に自動で保存されます。</p>
+  <div id="list"></div>
+  <div class="actions">
+    <button type="button" id="copy">まとめてコピー</button>
+    <button type="button" id="clear" class="is-sub">全部消す</button>
+  </div>
+  <p class="status" id="status" role="status"></p>
+</main>
+<script>
+  const KEY = 'day025_answers';
+  const QUESTIONS = [
+    '今年いちばん嬉しかったこと',
+    '頑張ったこと',
+    '新しく始めたこと',
+    'うまくいかなかったこと',
+    '来年やりたいこと'
+  ];
+  const list = document.getElementById('list');
+  const statusEl = document.getElementById('status');
+
+  // 保存内容が壊れていても空欄から始められるようにする
+  function load() {
+    try {
+      const data = JSON.parse(localStorage.getItem(KEY));
+      if (Array.isArray(data)) return QUESTIONS.map((_, i) => typeof data[i] === 'string' ? data[i] : '');
+    } catch (e) { /* 壊れた内容は使わない */ }
+    return QUESTIONS.map(() => '');
+  }
+  let answers = load();
+
+  function save() {
+    try { localStorage.setItem(KEY, JSON.stringify(answers)); }
+    catch (e) { statusEl.textContent = '保存できませんでした'; }
+  }
+
+  const fields = QUESTIONS.map((question, i) => {
+    const item = document.createElement('div');
+    item.className = 'item';
+    const label = document.createElement('label');
+    label.htmlFor = 'q' + i;
+    label.textContent = question;
+    const area = document.createElement('textarea');
+    area.id = 'q' + i;
+    area.value = answers[i];
+    const count = document.createElement('p');
+    count.className = 'count';
+    const update = () => { count.textContent = [...area.value].length + '文字'; };
+    area.addEventListener('input', () => {
+      answers[i] = area.value;
+      statusEl.textContent = '';
+      update();
+      save();
+    });
+    update();
+    item.append(label, area, count);
+    list.append(item);
+    return { area, update };
+  });
+
+  document.getElementById('copy').addEventListener('click', async () => {
+    if (!answers.some((a) => a.trim())) {
+      statusEl.textContent = 'まだ何も入力されていません';
+      return;
+    }
+    const text = '今年のふりかえり\n\n' + QUESTIONS.map((q, i) => '■ ' + q + '\n' + (answers[i].trim() || '（未記入）')).join('\n\n');
+    try {
+      await navigator.clipboard.writeText(text);
+      statusEl.textContent = 'コピーしました';
+    } catch (e) {
+      statusEl.textContent = 'コピーできませんでした';
+    }
+  });
+
+  document.getElementById('clear').addEventListener('click', () => {
+    if (!confirm('入力した内容をすべて消しますか？')) return;
+    answers = QUESTIONS.map(() => '');
+    fields.forEach((f) => { f.area.value = ''; f.update(); });
+    save();
+    statusEl.textContent = '消しました';
+  });
+</script>
+</body>
+</html>
