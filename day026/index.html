@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>書き初めメーカー</title>
+<style>
+  :root { --bg: #2f2a26; --paper: #fbf7ec; --ink: #f3ead8; --red: #b5332e; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: "Hiragino Kaku Gothic ProN", "Yu Gothic", Meiryo, sans-serif; background: var(--bg); color: var(--ink); padding: 24px 16px 40px; }
+  main { max-width: 380px; margin: 0 auto; text-align: center; }
+  h1 { font-size: 22px; letter-spacing: 0.15em; margin-bottom: 16px; }
+  canvas { display: block; width: 100%; max-width: min(100%, 40vh); min-width: 220px; height: auto; margin: 0 auto 16px; border-radius: 4px; box-shadow: 0 6px 20px rgba(0,0,0,0.4); }
+  label { display: block; text-align: left; font-size: 14px; margin-bottom: 10px; }
+  input { display: block; width: 100%; font: inherit; font-size: 18px; padding: 10px; border-radius: 6px; border: 0; margin-top: 4px; }
+  .chips { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-bottom: 12px; }
+  button { font: inherit; border-radius: 999px; border: 1px solid var(--ink); background: transparent; color: var(--ink); padding: 8px 14px; cursor: pointer; touch-action: manipulation; }
+  button[aria-pressed="true"] { background: var(--ink); color: var(--bg); font-weight: 700; }
+  .save { width: 100%; padding: 14px; margin-top: 8px; background: var(--red); border-color: var(--red); color: #fff; font-weight: 700; border-radius: 8px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>書き初めメーカー</h1>
+  <canvas id="paper" width="600" height="900" role="img" aria-label="書き初めのプレビュー"></canvas>
+  <label>書く言葉（4文字まで）<input type="text" id="word" autocomplete="off"></label>
+  <div class="chips" id="words"></div>
+  <label>名前（4文字まで・空でもよい）<input type="text" id="name" autocomplete="off"></label>
+  <div class="chips">
+    <button type="button" data-color="black">墨</button>
+    <button type="button" data-color="red">朱</button>
+  </div>
+  <button type="button" class="save" id="save">画像を保存する</button>
+</main>
+<script>
+  const KEY = 'day026_state';
+  const PRESETS = ['初日の出', '一期一会', '挑戦', '健康', '笑顔'];
+  const COLORS = { black: '#171412', red: '#b5332e' };
+  const canvas = document.getElementById('paper');
+  const ctx = canvas.getContext('2d');
+  const wordInput = document.getElementById('word');
+  const nameInput = document.getElementById('name');
+  const colorButtons = document.querySelectorAll('[data-color]');
+  let color = 'black';
+
+  // 絵文字なども1文字として数える
+  const clip = (text) => [...text].slice(0, 4).join('');
+
+  function load() {
+    wordInput.value = '初日の出';
+    try {
+      const data = JSON.parse(localStorage.getItem(KEY));
+      if (data && typeof data === 'object') {
+        if (typeof data.word === 'string') wordInput.value = clip(data.word);
+        if (typeof data.name === 'string') nameInput.value = clip(data.name);
+        if (data.color === 'red') color = 'red';
+      }
+    } catch (e) { /* 壊れた内容は使わない */ }
+  }
+
+  // 縦書き: 1文字ずつ上から描く。長音と小書き文字は縦書きの位置に直す
+  function drawVertical(text, x, top, height, size) {
+    const chars = [...text];
+    const step = height / chars.length;
+    chars.forEach((ch, i) => {
+      const cy = top + step * i + step / 2;
+      ctx.save();
+      ctx.translate(x, cy);
+      if ('ー〜～－-'.includes(ch)) ctx.rotate(Math.PI / 2);
+      if ('ぁぃぅぇぉっゃゅょゎァィゥェォッャュョヮ'.includes(ch)) ctx.translate(size * 0.1, -size * 0.1);
+      ctx.fillText(ch, 0, 0);
+      ctx.restore();
+    });
+  }
+
+  function draw() {
+    ctx.fillStyle = '#fbf7ec';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    const font = '"Yu Mincho", "Hiragino Mincho ProN", "MS Mincho", serif';
+    const word = clip(wordInput.value.trim());
+    if (word) {
+      const count = [...word].length;
+      const size = Math.min(320, Math.floor(820 / count));
+      ctx.font = '900 ' + size + 'px ' + font;
+      ctx.fillStyle = COLORS[color];
+      const height = size * count;
+      drawVertical(word, 340, (canvas.height - height) / 2, height, size);
+    }
+    const name = clip(nameInput.value.trim());
+    if (name) {
+      ctx.font = '700 48px ' + font;
+      ctx.fillStyle = COLORS.black;
+      const height = 54 * [...name].length;
+      drawVertical(name, 80, 780 - height, height, 48);
+      // 落款（名前の下の赤い印）
+      ctx.fillStyle = COLORS.red;
+      ctx.fillRect(52, 796, 56, 56);
+      ctx.fillStyle = '#fbf7ec';
+      ctx.font = '700 36px ' + font;
+      ctx.fillText([...name][0], 80, 826);
+    }
+  }
+
+  function update() {
+    colorButtons.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.color === color)));
+    draw();
+    try { localStorage.setItem(KEY, JSON.stringify({ word: clip(wordInput.value), name: clip(nameInput.value), color })); }
+    catch (e) { /* 保存できなくても描画は続ける */ }
+  }
+
+  PRESETS.forEach((text) => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.textContent = text;
+    button.addEventListener('click', () => { wordInput.value = text; update(); });
+    document.getElementById('words').append(button);
+  });
+  colorButtons.forEach((b) => b.addEventListener('click', () => { color = b.dataset.color; update(); }));
+  [wordInput, nameInput].forEach((input) => {
+    input.addEventListener('input', update);
+    // 変換中は切り詰めず、確定や移動のあとで4文字にそろえる
+    input.addEventListener('change', () => { input.value = clip(input.value); update(); });
+  });
+
+  document.getElementById('save').addEventListener('click', () => {
+    const link = document.createElement('a');
+    link.download = 'kakizome.png';
+    link.href = canvas.toDataURL('image/png');
+    link.click();
+  });
+
+  load();
+  update();
+</script>
+</body>
+</html>
