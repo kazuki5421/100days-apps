@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>じゃんけん勝負</title>
+<style>
+  :root { --bg: #fff8e7; --ink: #33302a; --main: #e0662f; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: "Hiragino Kaku Gothic ProN", "Yu Gothic", Meiryo, sans-serif; background: var(--bg); color: var(--ink); min-height: 100vh; min-height: 100dvh; display: flex; align-items: center; justify-content: center; padding: 24px 16px; text-align: center; }
+  main { width: 100%; max-width: 380px; }
+  h1 { font-size: 22px; margin-bottom: 16px; }
+  .versus { display: flex; align-items: center; justify-content: center; gap: 16px; }
+  .side { flex: 1; background: #fff; border: 2px solid var(--ink); border-radius: 14px; padding: 8px; }
+  .side p { font-size: 13px; }
+  .hand { display: block; font-size: clamp(48px, 18vw, 72px); line-height: 1.4; }
+  .hand.is-waiting { animation: wait 0.2s ease-in-out infinite alternate; }
+  @keyframes wait { from { transform: translateY(-6px); } to { transform: translateY(6px); } }
+  .result { font-size: 28px; font-weight: 700; min-height: 1.8em; margin: 12px 0; color: var(--main); }
+  .choices { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  button { font: inherit; font-weight: 700; cursor: pointer; border: 2px solid var(--ink); border-radius: 10px; background: #fff; color: var(--ink); padding: 10px 4px; touch-action: manipulation; }
+  button span { display: block; font-size: 32px; }
+  button:disabled { opacity: 0.5; cursor: default; }
+  .record { margin: 16px 0 8px; font-size: 15px; line-height: 1.8; }
+  .reset { font-size: 13px; padding: 6px 14px; border-width: 1px; }
+  @media (prefers-reduced-motion: reduce) { .hand.is-waiting { animation: none; } }
+</style>
+</head>
+<body>
+<main>
+  <h1>じゃんけん勝負</h1>
+  <div class="versus">
+    <div class="side"><p>あなた</p><span class="hand" id="mine">❔</span></div>
+    <strong>VS</strong>
+    <div class="side"><p>コンピュータ</p><span class="hand" id="cpu">❔</span></div>
+  </div>
+  <p class="result" id="result" aria-live="polite">手を選んでね</p>
+  <div class="choices" id="choices"></div>
+  <p class="record" id="record"></p>
+  <button type="button" class="reset" id="reset">成績をリセット</button>
+</main>
+<script>
+  const KEY = 'day027_record';
+  const HANDS = [
+    { icon: '✊', name: 'グー' },
+    { icon: '✌️', name: 'チョキ' },
+    { icon: '✋', name: 'パー' }
+  ];
+  const mine = document.getElementById('mine');
+  const cpu = document.getElementById('cpu');
+  const resultEl = document.getElementById('result');
+  const recordEl = document.getElementById('record');
+  const empty = () => ({ win: 0, lose: 0, draw: 0, streak: 0, best: 0 });
+  let timer = 0;
+
+  function load() {
+    const record = empty();
+    try {
+      const data = JSON.parse(localStorage.getItem(KEY));
+      Object.keys(record).forEach((k) => {
+        if (data && Number.isInteger(data[k]) && data[k] >= 0) record[k] = data[k];
+      });
+    } catch (e) { /* 壊れた内容は使わない */ }
+    return record;
+  }
+  let record = load();
+
+  function save() {
+    try { localStorage.setItem(KEY, JSON.stringify(record)); } catch (e) { /* 保存できなくても遊べる */ }
+  }
+
+  function render() {
+    recordEl.textContent = `${record.win}勝 ${record.lose}敗 ${record.draw}分 ／ 連勝 ${record.streak}（最高 ${record.best}）`;
+  }
+
+  function play(me) {
+    buttons.forEach((b) => { b.disabled = true; });   // 結果が出るまで連打を無視する
+    mine.textContent = '✊';
+    cpu.textContent = '✊';
+    mine.classList.add('is-waiting');
+    cpu.classList.add('is-waiting');
+    resultEl.textContent = 'じゃんけん…';
+    timer = setTimeout(() => {
+      const you = Math.floor(Math.random() * 3);
+      mine.classList.remove('is-waiting');
+      cpu.classList.remove('is-waiting');
+      mine.textContent = HANDS[me].icon;
+      cpu.textContent = HANDS[you].icon;
+      // 0=グー 1=チョキ 2=パー。差が2なら勝ち
+      const diff = (me - you + 3) % 3;
+      if (diff === 0) { record.draw++; resultEl.textContent = 'あいこ'; }
+      else if (diff === 2) {
+        record.win++;
+        record.streak++;
+        record.best = Math.max(record.best, record.streak);
+        resultEl.textContent = '勝ち！';
+      } else { record.lose++; record.streak = 0; resultEl.textContent = '負け…'; }
+      save();
+      render();
+      buttons.forEach((b) => { b.disabled = false; });
+    }, 700);
+  }
+
+  const buttons = HANDS.map((hand, i) => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    const icon = document.createElement('span');
+    icon.textContent = hand.icon;
+    button.append(icon, hand.name);
+    button.addEventListener('click', () => play(i));
+    document.getElementById('choices').append(button);
+    return button;
+  });
+
+  document.getElementById('reset').addEventListener('click', () => {
+    if (!confirm('成績をリセットしますか？')) return;
+    clearTimeout(timer);
+    record = empty();
+    save();
+    render();
+    buttons.forEach((b) => { b.disabled = false; });
+    [mine, cpu].forEach((el) => { el.classList.remove('is-waiting'); el.textContent = '❔'; });
+    resultEl.textContent = '手を選んでね';
+  });
+
+  render();
+</script>
+</body>
+</html>
